@@ -153,14 +153,15 @@ if (localStorage.language === "hi") {
               items: "वस्तुएँ",
             })[v],
         );
-      if (value !== word) node.data = raw.replace(raw.trim(), () => value);
+      const result = phrases(value);
+      if (result !== word) node.data = raw.replace(raw.trim(), () => result);
     } else if (
       node.nodeType === 1 &&
-      !node.matches("script,style,svg,#map,#qr")
+      !node.matches("script,style,svg,#qr,.leaflet-control-attribution")
     )
       node.childNodes.forEach(translate);
   }
-  translate(document.body);
+  document.addEventListener("DOMContentLoaded", () => translate(document.body));
   new MutationObserver((records) =>
     records.forEach((r) => r.addedNodes.forEach(translate)),
   ).observe(document.body, { childList: true, subtree: true });
@@ -212,3 +213,59 @@ Object.assign(hindi, {
     "पहले तत्काल माँग, फिर 10°C या उससे ठंडे स्थान ·",
   "No matching pickups available.": "कोई उपयुक्त पिकअप नहीं मिला।",
 });
+
+Object.assign(hindi, {
+  "Delhi, IN": "दिल्ली, भारत",
+  "Reservation expired": "आरक्षण समाप्त",
+  "Collect within 30 minutes or the reservation will be released.":
+    "30 मिनट में सामान लें। इसके बाद आरक्षण स्वतः रद्द हो जाएगा।",
+  "Shelter no longer needs this load": "आश्रय को अब यह सामान नहीं चाहिए",
+  "Could not confirm update. Refresh to check.":
+    "बदलाव की पुष्टि नहीं हुई। पेज दोबारा खोलें।",
+  "Demo setup failed. Please retry.": "डेमो शुरू नहीं हुआ। फिर प्रयास करें।",
+  "Demo interrupted. Exit and restart to try again.":
+    "डेमो रुक गया। बाहर निकलकर फिर शुरू करें।",
+  "Delivery paused · Redirect the declined load before continuing.":
+    "डिलीवरी रुकी है। आगे बढ़ने से पहले नया गंतव्य चुनें।",
+  "Increase capacity or claim a single pickup. The first request is filled before adding another.":
+    "क्षमता बढ़ाएँ या एक पिकअप चुनें। दूसरा अनुरोध जोड़ने से पहले पहली माँग पूरी की जाती है।",
+  "WINTER HACKS / SANDBOX": "विंटर हैक्स / अभ्यास",
+  "Straight-line distances": "सीधी दूरी",
+  "Demo data": "उदाहरण डेटा",
+});
+function phrases(word) {
+  const terms = {
+    "Delhi · 12-hour low": "दिल्ली · 12 घंटे का न्यूनतम तापमान",
+    "Demo data · Driving estimates via OSRM": "उदाहरण डेटा · OSRM के सड़क अनुमान",
+    "New locations use straight-line estimates": "नए स्थानों के लिए सीधी दूरी",
+    "No live traffic": "यातायात का ताज़ा डेटा शामिल नहीं है",
+    "Route markers are illustrative": "मार्ग के चिह्न सांकेतिक हैं",
+    "route marker": "मार्ग चिह्न",
+    " · Urgent": " · तत्काल",
+    " will be asked to redirect ":
+      " को गंतव्य बदलने को कहा जाएगा। सामान की मात्रा ",
+    "Your open request stays unchanged.": "आपकी मौजूदा माँग नहीं बदलेगी।",
+    "Shelter declined this load. Delivery paused.":
+      "आश्रय ने सामान अस्वीकार किया। डिलीवरी रुकी है।",
+    "road and straight-line estimates": "सड़क और सीधी दूरी का अनुमान",
+    "km straight-line": "किमी सीधी दूरी",
+    "km direct": "किमी सीधी दूरी",
+    " · 200 reserved": " · 200 आरक्षित",
+    " · 409 conflict": " · 409 पहले ही आरक्षित",
+    " · Reserved": " · आरक्षित",
+    " · In transit": " · रास्ते में",
+    " · Delivered": " · पहुँचाया गया",
+    " · On hold": " · रुका हुआ",
+    "straight-line": "सीधी दूरी",
+    " km": " किमी",
+    " am IST": " पूर्वाह्न भारतीय समय",
+    " pm IST": " अपराह्न भारतीय समय",
+  };
+  let text = word;
+  for (const [key, val] of Object.entries(terms))
+    text = text.replaceAll(key, val);
+  for (const key of Object.keys(actions))
+    if (text.startsWith(actions[key] + " ·"))
+      text = text.replace(actions[key], hindi[actions[key]]);
+  return text;
+}

@@ -4,7 +4,7 @@ import {
   GetItemCommand,
   PutItemCommand,
 } from "@aws-sdk/client-dynamodb";
-import { seed, change, room } from "./domain.mjs";
+import { seed, change, room, recover } from "./domain.mjs";
 import { readFileSync } from "node:fs";
 const client = new DynamoDBClient({});
 const TableName = process.env.TABLE;
@@ -25,12 +25,17 @@ export async function api(key, body) {
     };
   }
   const { rev, state } = await read();
-  if (body === undefined) return json(200, state);
-  if (typeof body !== "string" || body.length > 4096) return json(400, {});
-  try {
-    change(state, JSON.parse(body));
-  } catch {
-    return json(409, (await read()).state);
+  const refreshed = rev > 0 && recover(state);
+  if (body === undefined && !refreshed) return json(200, state);
+  let status = 200;
+  if (body !== undefined) {
+    if (typeof body !== "string" || body.length > 4096) return json(400, {});
+    try {
+      change(state, JSON.parse(body));
+    } catch {
+      if (!refreshed) return json(409, state);
+      status = 409;
+    }
   }
   const data = JSON.stringify(state);
   if (Buffer.byteLength(data) > 390000) return json(413, {});
@@ -51,7 +56,7 @@ export async function api(key, body) {
       return json(409, (await read()).state);
     throw e;
   }
-  return json(200, state);
+  return json(status, state);
 }
 export async function handler(event) {
   const auth = event.headers?.authorization;

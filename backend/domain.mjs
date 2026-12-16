@@ -152,9 +152,22 @@ function apply(
     q.n -= n;
     p.v++;
     q.v++;
-    s.runs.push({ a, b, n, user, stage: 0, key: crypto.randomUUID() });
+    s.runs.push({
+      a,
+      b,
+      n,
+      user,
+      expiresAt: Date.now() + HOLD_MS,
+      stage: 0,
+      key: crypto.randomUUID(),
+    });
   } else {
-    check(r && r.stage < 2 && r.key === v);
+    check(
+      r &&
+        r.stage < 2 &&
+        r.key === v &&
+        !(r.stage === 0 && r.expiresAt <= Date.now()),
+    );
     if (op === "receive") {
       check(
         r.stage === 1 &&
@@ -168,6 +181,7 @@ function apply(
     } else if (op === "next") {
       check(!r.declined);
       r.stage++;
+      delete r.expiresAt;
     } else if (op === "decline") {
       check(!r.declined);
       r.declined = true;
@@ -223,4 +237,38 @@ export function change(s, request) {
     event.item = site.item;
   }
   s.events = [event, ...(s.events || [])].slice(0, 100);
+}
+
+export const HOLD_MS = 30 * 60 * 1000;
+// Upgrade legacy claims at their first persisted read. Only uncollected loads can expire.
+export function recover(s, now = Date.now()) {
+  let changed = false;
+  for (let id = s.runs.length - 1; id >= 0; id--) {
+    const r = s.runs[id];
+    if (r.stage !== 0) continue;
+    if (!r.expiresAt) {
+      r.expiresAt = now + HOLD_MS;
+      changed = true;
+      continue;
+    }
+    if (r.expiresAt > now) continue;
+    for (const i of r.declined ? [r.a] : [r.a, r.b]) {
+      s.sites[i].n += r.n;
+      s.sites[i].v++;
+    }
+    s.runs.splice(id, 1);
+    s.events = [
+      {
+        uid: crypto.randomUUID(),
+        at: now,
+        op: "expired",
+        n: r.n,
+        site: s.sites[r.a].name,
+        item: s.sites[r.a].item,
+      },
+      ...(s.events || []),
+    ].slice(0, 100);
+    changed = true;
+  }
+  return changed;
 }

@@ -76,7 +76,7 @@ function planner() {
   let route;
   modal(
     "Plan two deliveries",
-    "Vehicle capacity in items<input type=number id=capacity value=60 min=2 max=9999 required><div id=itinerary></div>",
+    "<p>Collect within 30 minutes or the reservation will be released.</p>Vehicle capacity in items<input type=number id=capacity value=60 min=2 max=9999 required><div id=itinerary></div>",
     "Reserve both for " + user,
     () => {
       if (route)
@@ -93,7 +93,7 @@ function planner() {
         " items · " +
         route.km.toFixed(1) +
         travel(route.path) +
-        "</b><ol>" +
+        '</b><div id="journey"></div><ol>' +
         route.path
           .map(
             (i) =>
@@ -113,6 +113,7 @@ function planner() {
         directions(route.path) +
         "<p>Prioritises urgent requests, cold risk, then quantity and shorter distance. Travel to the first pickup is excluded.</p>"
       : "<p>Increase capacity or claim a single pickup. The first request is filled before adding another.</p>";
+    journey(route?.path);
   }
   $("#capacity").oninput = update;
   update();

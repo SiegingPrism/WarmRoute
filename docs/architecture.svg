@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="604" viewBox="0 0 1040 604" role="img" aria-labelledby="title desc">
+<title id="title">WarmRoute architecture</title>
+<desc id="desc">The browser uses a Node server and SQLite in the live preview. A separate undeployed SAM template connects API Gateway to Lambda and DynamoDB. Both implementations use the same reservation rules.</desc>
+<style>text{font:16px Arial,sans-serif;fill:#294456}.title{font:bold 30px Arial;fill:white}.head{font:bold 18px Arial;fill:#123548}.label{font:bold 14px Arial;letter-spacing:2px;fill:#ac3e15}.sub{fill:#dcebf0}.box{fill:white;stroke:#ccd9df}.arrow{stroke:#397286;stroke-width:2;fill:none;marker-end:url(#end)}</style>
+<defs><marker id="end" markerWidth="7" markerHeight="6" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#397286"/></marker></defs>
+<rect width="1040" height="604" rx="18" fill="#f2f6f7"/>
+<path d="M0 18Q0 0 18 0H1022Q1040 0 1040 18V100H0Z" fill="#163447"/>
+<text x="34" y="42" class="title">WarmRoute  /  How a claim reaches inventory</text>
+<text x="35" y="76" class="sub">A successful claim reserves the collection point’s stock and the shelter’s demand in one write.</text>
+<text x="36" y="139" class="label">RUNNING PREVIEW</text>
+<text x="36" y="339" class="label">AWS SAM TEMPLATE  /  NOT DEPLOYED</text>
+<g class="box">
+<rect x="34" y="157" width="246" height="111" rx="12"/>
+<rect x="355" y="157" width="326" height="111" rx="12"/>
+<rect x="756" y="157" width="250" height="111" rx="12"/>
+<rect x="34" y="357" width="246" height="111" rx="12"/>
+<rect x="355" y="357" width="326" height="111" rx="12"/>
+<rect x="756" y="357" width="250" height="111" rx="12"/>
+</g>
+<path class="arrow" d="M280 212H354"/><path class="arrow" d="M681 212H755"/>
+<path class="arrow" d="M280 412H354"/><path class="arrow" d="M681 412H755"/>
+<g class="head"><text class="head" x="54" y="190">Browser</text><text class="head" x="376" y="190">Node.js API</text><text class="head" x="776" y="190">SQLite</text>
+<text class="head" x="54" y="390">API Gateway</text><text class="head" x="376" y="390">Lambda</text><text class="head" x="776" y="390">DynamoDB</text></g>
+<text x="54" y="219">Four demo roles</text><text x="54" y="243">Poll every 2.5 seconds</text>
+<text x="376" y="219">Validate claims and handoffs</text><text x="376" y="243">Recover expired reservations</text>
+<text x="776" y="219">Immediate transaction</text><text x="776" y="243">One snapshot per room</text>
+<text x="54" y="419">HTTPS entry point</text><text x="54" y="443">Browser requests</text>
+<text x="376" y="419">Same rules in backend/domain.mjs</text><text x="376" y="443">Shared demo password</text>
+<text x="776" y="419">Conditional revision write</text><text x="776" y="443">HTTP 409 on conflict</text>
+<rect x="34" y="501" width="972" height="76" rx="12" fill="#dcebee"/>
+<text x="54" y="532" class="head">Planning inputs</text>
+<text x="54" y="558">Open-Meteo forecasts  ·  Bundled OSRM routes  ·  OpenStreetMap tiles  ·  Shelter priority and vehicle capacity</text>
+</svg>

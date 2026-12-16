@@ -1,5 +1,5 @@
 import { forecast } from "./backend/weather.mjs";
-import { seed, change, room } from "./backend/domain.mjs";
+import { seed, change, room, recover } from "./backend/domain.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 const run = promisify(execFile);
@@ -12,23 +12,65 @@ db.prepare("INSERT OR IGNORE INTO state VALUES(1,?)").run(JSON.stringify(seed));
 db.exec(
   "CREATE TABLE IF NOT EXISTS demos(room TEXT PRIMARY KEY,data TEXT,expires INTEGER)",
 );
+function sweep(key = "main") {
+  const main = key === "main";
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const row = main
+      ? db.prepare("SELECT data FROM state WHERE id=1").get()
+      : db.prepare("SELECT data FROM demos WHERE room=?").get(key);
+    if (row) {
+      const s = JSON.parse(row.data);
+      if (recover(s)) {
+        if (main)
+          db.prepare("UPDATE state SET data=? WHERE id=1").run(
+            JSON.stringify(s),
+          );
+        else
+          db.prepare("UPDATE demos SET data=? WHERE room=?").run(
+            JSON.stringify(s),
+            key,
+          );
+      }
+    }
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+setInterval(() => sweep(), 15000).unref();
+const tiles = new Map();
 createServer(async (req, res) => {
   try {
     const path = req.url.split("?")[0];
     if (/^\/tiles\/(1[0-9])\/\d{1,6}\/\d{1,6}\.png$/.test(path)) {
-      const { stdout } = await run(
-        "curl",
-        [
-          "-fsS",
-          "--max-time",
-          "8",
-          "https://basemaps.cartocdn.com/rastertiles/voyager/" + path.slice(7),
-        ],
-        { encoding: "buffer" },
-      );
+      if (!tiles.has(path)) {
+        if (tiles.size >= 256) tiles.delete(tiles.keys().next().value);
+        const pending = run(
+          "curl",
+          [
+            "-fsS",
+            "-A",
+            "WarmRoute/1.0 (+https://github.com/SiegingPrism/WarmRoute)",
+            "--max-time",
+            "8",
+            "https://tile.openstreetmap.org/" + path.slice(7),
+          ],
+          { encoding: "buffer" },
+        ).catch((error) => {
+          tiles.delete(path);
+          throw error;
+        });
+        tiles.set(path, pending);
+        setTimeout(() => {
+          if (tiles.get(path) === pending) tiles.delete(path);
+        }, 604800000).unref();
+      }
+      const { stdout } = await tiles.get(path);
       res.writeHead(200, {
         "Content-Type": "image/png",
-        "Cache-Control": "public, max-age=3600",
+        "Cache-Control": "public, max-age=604800",
       });
       res.end(stdout);
       return;
@@ -66,6 +108,7 @@ createServer(async (req, res) => {
           body += part;
           if (body.length > 4096) throw Error();
         }
+        sweep(key);
         db.exec("BEGIN IMMEDIATE");
         try {
           const s = get();
@@ -84,6 +127,7 @@ createServer(async (req, res) => {
           res.statusCode = 409;
         }
       }
+      if (req.method !== "POST") sweep(key);
       res.end(JSON.stringify(get()));
       return;
     }

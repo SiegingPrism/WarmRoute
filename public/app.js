@@ -21,7 +21,8 @@ const icon = (n) => '<i data-lucide="' + n + '"></i>',
 const map = L.map("map", { zoomControl: false, scrollWheelZoom: false }),
   layer = L.layerGroup().addTo(map);
 L.tileLayer("/tiles/{z}/{x}/{y}.png", {
-  attribution: "© OpenStreetMap contributors © CARTO",
+  attribution:
+    "© <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap contributors</a>",
   minZoom: 10,
   maxZoom: 19,
 }).addTo(map);
@@ -69,11 +70,17 @@ function draw() {
     .forEach((r) => {
       const a = loc(r.a),
         b = loc(r.b);
-      L.polyline([a, b], { color: colors[2], dashArray: "6 6" }).addTo(layer);
+      const line = routeLine(
+        layer,
+        r.a,
+        r.b,
+        r.declined ? "#c34241" : colors[2],
+        r.declined,
+      );
       pin(
-        a.map((x, i) => (x + b[i]) / 2),
+        line[Math.floor(line.length / 2)],
         2,
-        r.user + " · " + r.n + " items · illustrative midpoint",
+        r.user + " · " + r.n + " items · route marker",
       );
     });
   $("footer").innerHTML = labels
@@ -92,11 +99,7 @@ function draw() {
     .join("");
   if (demo) {
     const end = step >= 4 ? 7 : 4;
-    L.polyline([loc(0), loc(end)], {
-      color: step === 3 ? "#be3741" : "#e85517",
-      weight: 4,
-      dashArray: "7 7",
-    }).addTo(layer);
+    routeLine(layer, 0, end, step === 3 ? "#be3741" : "#e85517", step === 3);
   }
   paint();
 }
@@ -230,6 +233,7 @@ function render() {
         r.n +
         " " +
         sites[r.a].item +
+        deadline(r) +
         "</span>" +
         r.user +
         '<small class="' +
@@ -282,6 +286,7 @@ function render() {
   if (demo) showDemo();
   roleView();
   community();
+  tick();
   if (!page && !$("#grid").hidden) {
     map.invalidateSize();
     draw();
@@ -301,6 +306,7 @@ function modal(title, html, submit, fn) {
     fn();
   };
   box.showModal();
+  tick();
 }
 function profile() {
   modal(
@@ -321,7 +327,9 @@ function profile() {
     e.target.setCustomValidity(
       /^[\p{L}\p{M} .'-]+$/u.test(e.target.value.trim())
         ? ""
-        : "Enter a name using letters.",
+        : document.documentElement.lang === "hi"
+          ? "नाम अक्षरों में लिखें।"
+          : "Enter a name using letters.",
     );
 }
 function quantity(n, max) {
@@ -385,7 +393,9 @@ function claim(i) {
       distance(a, b).toFixed(1) +
       travel([a, b]) +
       "</b>" +
+      '<div id="journey"></div>' +
       directions([a, b]) +
+      "<p>Collect within 30 minutes or the reservation will be released.</p>" +
       sites[a].item +
       quantity(n, n) +
       "Volunteer · " +
@@ -393,6 +403,7 @@ function claim(i) {
     "Confirm pickup",
     () => send({ op: "claim", a, b, n: +$("#num").value, user }, 2),
   );
+  journey([a, b]);
   $("#num").min = 1;
 }
 function manage(id) {
@@ -418,6 +429,7 @@ function manage(id) {
       " → " +
       sites[r.b].name +
       "</p>" +
+      deadline(r) +
       (r.stage === 1 && !r.declined ? handoff(r) : "") +
       (!r.declined ? directions(r.stage ? [r.b] : [r.a, r.b]) : "") +
       (!canRedirect
@@ -520,6 +532,7 @@ async function send(body, target) {
     if (body) saving = false;
   }
 }
+box.addEventListener("close", clearJourney);
 send();
 setInterval(() => send(), 2500);
 refreshWeather();

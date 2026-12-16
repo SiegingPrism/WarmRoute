@@ -1,5 +1,6 @@
 let events = [];
 const actions = {
+  expired: "Reservation expired",
   donate: "Donation received",
   register: "Shelter added",
   edit: "Quantity updated",
@@ -134,7 +135,11 @@ function onboard() {
         name.length < 2 ||
         sites.some((s) => s.name.toLowerCase() === name.toLowerCase())
       ) {
-        $("#siteName").setCustomValidity("Use a unique shelter name");
+        $("#siteName").setCustomValidity(
+          document.documentElement.lang === "hi"
+            ? "आश्रय का अलग नाम दें"
+            : "Use a unique shelter name",
+        );
         $("#siteName").reportValidity();
         return;
       }

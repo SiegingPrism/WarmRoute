@@ -52,7 +52,7 @@ strong {
   font-size: 23px;
   letter-spacing: -1px;
 }
-svg {
+svg:where(.lucide) {
   width: 18px;
   height: 18px;
   flex-shrink: 0;
@@ -753,5 +753,133 @@ html[lang="hi"] * {
   }
   #community button {
     gap: 5px;
+  }
+}
+#journey {
+  height: 178px;
+  border-radius: 14px;
+  margin-top: 12px;
+  background: #e7eff2;
+}
+.numbered b {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  color: white;
+  border-radius: 50%;
+  border: 2px solid white;
+  box-shadow: 0 2px 5px #17395655;
+}
+#journey .leaflet-control-attribution {
+  font-size: 9px;
+}
+.deadline {
+  display: block;
+  font-size: 13px;
+  color: #156279;
+  font-weight: 650;
+}
+.soon {
+  color: #b53615;
+}
+#itinerary ol {
+  padding-left: 24px;
+}
+#itinerary li::marker {
+  font-weight: 700;
+  color: #16628a;
+}
+dialog {
+  overscroll-behavior: contain;
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+@media (max-width: 650px) {
+  main {
+    padding: 16px 0;
+  }
+  header section {
+    gap: 10px;
+  }
+  nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  nav button {
+    padding: 10px 3px;
+    white-space: normal;
+    min-height: 42px;
+  }
+  body[data-mode="volunteer"] nav {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #community {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  }
+  #community button,
+  .actions button,
+  .line button {
+    min-height: 42px;
+  }
+  #rolebar {
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  #rolebar select {
+    max-width: 100%;
+    min-height: 40px;
+  }
+  #stats {
+    margin: 14px 0;
+  }
+  .stat {
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .stat b {
+    font-size: 22px;
+  }
+  .line,
+  .line:has(button + button) {
+    padding: 16px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    overflow-wrap: anywhere;
+  }
+  .line > b {
+    grid-column: 1/-1;
+  }
+  .pick .row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .pick .flex {
+    gap: 5px;
+  }
+  .pick .path {
+    overflow-wrap: anywhere;
+  }
+  dialog {
+    padding: 20px;
+    width: 95vw;
+  }
+  #dispatch {
+    padding: 14px;
+  }
+  #dispatch button {
+    width: 100%;
+  }
+  #source {
+    font-size: 12px;
+  }
+  input,
+  select {
+    font-size: 16px;
+  }
+  #toast {
+    width: 90%;
+    text-align: center;
   }
 }

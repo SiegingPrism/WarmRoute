@@ -68,7 +68,7 @@ function roleView() {
     (typeof roads !== "undefined"
       ? 'Driving estimates via OSRM · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · New locations use straight-line estimates · No live traffic'
       : "Straight-line distances") +
-    " · Map lines are illustrative";
+    " · Route markers are illustrative";
   if (mode === "coordinator") return;
   if (volunteer) {
     if (!page) $("#heading").textContent = "Volunteer overview";
@@ -131,6 +131,7 @@ function roleView() {
           r.n +
           " " +
           site.item +
+          deadline(r) +
           "</span>" +
           r.user +
           '<small class="' +
