@@ -507,3 +507,42 @@ dialog {
     font-size: 12px;
   }
 }
+#dispatch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 15px 20px;
+  margin-top: 20px;
+  background: #edf5fd;
+  border-color: #dae8f5;
+  color: #294d73;
+  flex-wrap: wrap;
+}
+#dispatch > div {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  font-size: 13px;
+}
+#dispatch b {
+  font-size: 15px;
+}
+#dispatch a {
+  color: inherit;
+}
+#dispatch > div svg {
+  width: 28px;
+  height: 28px;
+}
+#dispatch button {
+  background: #203f60;
+  color: white;
+}
+#itinerary li {
+  padding: 6px;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

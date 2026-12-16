@@ -1,3 +1,4 @@
+import { forecast } from "./weather.mjs";
 import {
   DynamoDBClient,
   GetItemCommand,
@@ -64,6 +65,7 @@ export async function handler(event) {
       headers: { "www-authenticate": 'Basic realm="WarmRoute"' },
     };
   const path = event.rawPath;
+  if (path === "/weather") return json(200, await forecast());
   if (path === "/api") {
     let key;
     try {

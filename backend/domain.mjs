@@ -25,7 +25,7 @@ export const seed = {
     { a: 1, b: 6, n: 36, user: "Neha Jain", stage: 2 },
   ],
 };
-export function change(s, { op, a, b, n, user, id, v, urgent }) {
+export function change(s, { op, a, b, n, user, id, v, urgent, legs, path }) {
   const r = s.runs[id],
     p = s.sites[a],
     q = s.sites[b];
@@ -33,6 +33,26 @@ export function change(s, { op, a, b, n, user, id, v, urgent }) {
     if (!ok) throw Error("Availability changed. Review the latest quantities.");
   }
   check([a, b, id].every((i) => i === undefined || Number.isSafeInteger(i)));
+  if (op === "batch") {
+    check(Array.isArray(legs) && legs.length === 2 && legs[0].b !== legs[1].b);
+    check(
+      Array.isArray(path) &&
+        path.length <= 4 &&
+        new Set(path).size === path.length &&
+        path.every((i) => legs.some((l) => l.a === i || l.b === i)) &&
+        legs.every(
+          (l) => path.includes(l.a) && path.indexOf(l.a) < path.indexOf(l.b),
+        ),
+    );
+    const copy = structuredClone(s);
+    const group = crypto.randomUUID();
+    for (const { a, b, n } of legs) {
+      change(copy, { op: "claim", a, b, n, user });
+      Object.assign(copy.runs.at(-1), { group, path });
+    }
+    Object.assign(s, copy);
+    return;
+  }
   if (op === "edit") {
     check(p && p.v === v && Number.isInteger(n) && n >= 0 && n <= 9999);
     Object.assign(p, { n, urgent: !!urgent, v: v + 1 });
