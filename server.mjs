@@ -1,0 +1,91 @@
+import { seed, change, room } from "./backend/domain.mjs";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+const run = promisify(execFile);
+import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+const db = new DatabaseSync(process.env.DB || "warmroute.db");
+db.exec("CREATE TABLE IF NOT EXISTS state(id INTEGER PRIMARY KEY, data TEXT)");
+db.prepare("INSERT OR IGNORE INTO state VALUES(1,?)").run(JSON.stringify(seed));
+db.exec(
+  "CREATE TABLE IF NOT EXISTS demos(room TEXT PRIMARY KEY,data TEXT,expires INTEGER)",
+);
+createServer(async (req, res) => {
+  try {
+    const path = req.url.split("?")[0];
+    if (/^\/tiles\/(1[0-9])\/\d{1,6}\/\d{1,6}\.png$/.test(path)) {
+      const { stdout } = await run(
+        "curl",
+        [
+          "-fsS",
+          "--max-time",
+          "8",
+          "https://basemaps.cartocdn.com/rastertiles/voyager/" + path.slice(7),
+        ],
+        { encoding: "buffer" },
+      );
+      res.writeHead(200, {
+        "Content-Type": "image/png",
+        "Cache-Control": "public, max-age=3600",
+      });
+      res.end(stdout);
+      return;
+    }
+    if (path === "/api") {
+      const key = room(req.headers["x-demo"]);
+      const demo = key !== "main";
+      const get = () =>
+        JSON.parse(
+          (demo
+            ? db.prepare("SELECT data FROM demos WHERE room=?").get(key)
+            : db.prepare("SELECT data FROM state WHERE id=1").get()
+          )?.data || JSON.stringify(seed),
+        );
+
+      res.setHeader("Content-Type", "application/json");
+      res.setHeader("Cache-Control", "no-store");
+      if (req.method === "POST") {
+        let body = "";
+        for await (const part of req) {
+          body += part;
+          if (body.length > 4096) throw Error();
+        }
+        db.exec("BEGIN IMMEDIATE");
+        try {
+          const s = get();
+          change(s, JSON.parse(body));
+          if (demo) {
+            db.prepare("DELETE FROM demos WHERE expires<?").run(Date.now());
+            db.prepare("INSERT OR REPLACE INTO demos VALUES(?,?,?)").run(
+              key,
+              JSON.stringify(s),
+              Date.now() + 3600000,
+            );
+          } else db.prepare("UPDATE state SET data=?").run(JSON.stringify(s));
+          db.exec("COMMIT");
+        } catch {
+          db.exec("ROLLBACK");
+          res.statusCode = 409;
+        }
+      }
+      res.end(JSON.stringify(get()));
+      return;
+    }
+    const f = path === "/" ? "index.html" : path.slice(1);
+    if (!/^[\w.-]+$/.test(f)) throw Error();
+    res.setHeader(
+      "Content-Type",
+      {
+        js: "text/javascript",
+        css: "text/css",
+        html: "text/html",
+        woff2: "font/woff2",
+      }[f.split(".").pop()] || "application/octet-stream",
+    );
+    res.end(readFileSync("public/" + f));
+  } catch {
+    res.writeHead(404);
+    res.end();
+  }
+}).listen(process.env.PORT || 3000);

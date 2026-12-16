@@ -1,0 +1,91 @@
+export const seed = {
+  sites: [
+    ["Karol Bagh Hub", 28.651, 77.19, 64, 0],
+    ["Civil Lines Centre", 28.675, 77.224, 80, 0],
+    ["Patel Nagar Hub", 28.647, 77.159, 52, 0],
+    ["Mandi House Centre", 28.626, 77.233, 90, 0],
+    ["Paharganj Shelter", 28.643, 77.215, 32, 1, true],
+    ["Kashmere Gate Home", 28.664, 77.239, 24, 1, true],
+    ["Rajendra Place Shelter", 28.638, 77.177, 40, 1, false],
+    ["Daryaganj Shelter", 28.647, 77.243, 28, 1, false],
+    ["Gole Market Home", 28.633, 77.203, 20, 1, false],
+  ].map(([name, x, y, n, type, urgent], i) => ({
+    name,
+    x,
+    y,
+    n,
+    type,
+    urgent,
+    item: [1, 2, 5, 6].includes(i) ? "Jackets" : "Blankets",
+    v: 0,
+  })),
+  runs: [
+    { key: "one", a: 3, b: 7, n: 12, user: "Riya Shah", stage: 1 },
+    { key: "two", a: 0, b: 8, n: 10, user: "Kabir Rao", stage: 0 },
+    { a: 1, b: 6, n: 36, user: "Neha Jain", stage: 2 },
+  ],
+};
+export function change(s, { op, a, b, n, user, id, v, urgent }) {
+  const r = s.runs[id],
+    p = s.sites[a],
+    q = s.sites[b];
+  function check(ok) {
+    if (!ok) throw Error("Availability changed. Review the latest quantities.");
+  }
+  check([a, b, id].every((i) => i === undefined || Number.isSafeInteger(i)));
+  if (op === "edit") {
+    check(p && p.v === v && Number.isInteger(n) && n >= 0 && n <= 9999);
+    Object.assign(p, { n, urgent: !!urgent, v: v + 1 });
+  } else if (op === "claim") {
+    check(
+      p?.type === 0 &&
+        q?.type === 1 &&
+        p.item === q.item &&
+        Number.isInteger(n) &&
+        n > 0 &&
+        p.n >= n &&
+        q.n >= n &&
+        typeof user === "string" &&
+        /^[\p{L} .'-]{1,40}$/u.test(user) &&
+        user.trim(),
+    );
+    p.n -= n;
+    q.n -= n;
+    p.v++;
+    q.v++;
+    s.runs.push({ a, b, n, user, stage: 0, key: crypto.randomUUID() });
+  } else {
+    check(r && r.stage < 2 && r.key === v);
+    if (op === "next") {
+      check(!r.declined);
+      r.stage++;
+    } else if (op === "decline") {
+      check(!r.declined);
+      r.declined = true;
+    } else if (op === "redirect") {
+      check(
+        q?.type === 1 &&
+          q.item === s.sites[r.a].item &&
+          b !== r.b &&
+          q.n >= r.n,
+      );
+      q.n -= r.n;
+      q.v++;
+      r.previous = r.b;
+      r.b = b;
+      r.declined = false;
+    } else if (op === "cancel" && r.stage === 0) {
+      for (const i of r.declined ? [r.a] : [r.a, r.b]) {
+        s.sites[i].n += r.n;
+        s.sites[i].v++;
+      }
+      s.runs.splice(id, 1);
+    } else check(false);
+    r.key = crypto.randomUUID();
+  }
+}
+export function room(key) {
+  if (!key) return "main";
+  if (!/^[0-9a-f-]{36}$/.test(key)) throw Error("Invalid room");
+  return key;
+}

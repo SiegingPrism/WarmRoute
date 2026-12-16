@@ -1,0 +1,17 @@
+{
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "leaflet": "^1.9.4",
+    "lucide": "^1.93.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "stage": "mkdir -p work/package && cp backend/*.mjs work/package/ && cp -R public work/package/ && sed -i \"s|/tiles/|https://basemaps.cartocdn.com/rastertiles/voyager/|g\" work/package/public/app.js",
+    "test": "node --test test/*.mjs"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1191.0",
+    "dynalite": "^4.0.0",
+    "prettier": "^3.10.3"
+  }
+}

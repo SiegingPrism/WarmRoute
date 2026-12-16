@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><link rel="icon" href="data:," /><title>WarmRoute · Delhi</title>
+  <link rel="stylesheet" href="leaflet.css" /><link
+    rel="stylesheet"
+    href="style.css"
+  />
+  <script src="leaflet.js"></script>
+  <script src="lucide.min.js"></script>
+  <header>
+    <section>
+      <strong><i data-lucide="route"></i>WarmRoute</strong>
+      <nav></nav>
+      <aside>
+        <i data-lucide="map-pin"></i> Delhi, IN
+        <button id="avatar" onclick="profile()">AS</button>
+      </aside>
+    </section>
+  </header>
+  <main>
+    <div class="row">
+      <div>
+        <h1 id="heading"></h1>
+        <span id="subtitle"></span>
+      </div>
+      <div class="actions">
+        <button id="launch" onclick="startDemo()">
+          <i data-lucide="play"></i> Run demo</button
+        ><button class="primary" id="update" onclick="edit(0)">
+          <i data-lucide="plus"></i> Update supplies
+        </button>
+      </div>
+    </div>
+    <div id="scenario" hidden></div>
+    <div id="stats"></div>
+    <div id="grid">
+      <article>
+        <div class="row">
+          <h2>Relief map</h2>
+          <small id="live">Connecting</small>
+        </div>
+        <div id="map"></div>
+        <footer></footer>
+      </article>
+      <article>
+        <div class="row">
+          <h2>Suggested pickups</h2>
+          <button onclick="go(1)">
+            View all <i data-lucide="arrow-right"></i>
+          </button>
+        </div>
+        <div id="matches"></div>
+      </article>
+    </div>
+    <div id="list"></div>
+    <p>WarmRoute · Demo data · Distances are straight-line estimates</p>
+  </main>
+  <dialog>
+    <button class="close" onclick="box.close()" aria-label="Close">×</button>
+    <form id="form"></form>
+  </dialog>
+  <div id="toast" hidden></div>
+  <script src="demo.js"></script>
+  <script src="app.js"></script>
+</html>

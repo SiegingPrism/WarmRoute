@@ -1,0 +1,7 @@
+node_modules/
+warmroute.db*
+work/
+
+.aws-sam/
+samconfig.toml
+.env*
