@@ -59,7 +59,7 @@ function apply(
       check(
         ["claim", "batch"].includes(op)
           ? user === actor.name
-          : ["cancel", "next", "redirect"].includes(op) &&
+          : ["cancel", "next", "redirect", "return"].includes(op) &&
               r?.user === actor.name &&
               (op !== "redirect" || r.declined),
       );
@@ -176,22 +176,50 @@ function apply(
           actor.facility === r.b &&
           code === receipt(r),
       );
+      const accepted = n === undefined ? r.n : n;
+      check(Number.isInteger(accepted) && accepted > 0 && accepted <= r.n);
+      if (accepted < r.n) {
+        // The unaccepted balance never returns to warehouse stock until physically returned.
+        s.runs.push({
+          ...r,
+          n: r.n - accepted,
+          declined: true,
+          key: crypto.randomUUID(),
+        });
+        r.n = accepted;
+      }
       r.stage = 2;
       r.verified = true;
+      r.finishedAt = Date.now();
     } else if (op === "next") {
       check(!r.declined);
       r.stage++;
+      if (r.stage === 2) r.finishedAt = Date.now();
+      else r.pickedAt = Date.now();
       delete r.expiresAt;
     } else if (op === "decline") {
       check(!r.declined);
       r.declined = true;
+    } else if (op === "return") {
+      check(r.stage === 1 && r.declined);
+      const hub = s.sites[r.a];
+      hub.n += r.n;
+      hub.v++;
+      s.runs.splice(id, 1);
     } else if (op === "redirect") {
+      const moved = n === undefined ? r.n : n;
+      check(Number.isInteger(moved) && moved > 0 && moved <= r.n);
+      check(moved === r.n || r.declined);
       check(
         q?.type === 1 &&
           q.item === s.sites[r.a].item &&
           b !== r.b &&
-          q.n >= r.n,
+          q.n >= moved,
       );
+      if (moved < r.n) {
+        s.runs.push({ ...r, n: r.n - moved, key: crypto.randomUUID() });
+        r.n = moved;
+      }
       q.n -= r.n;
       q.v++;
       r.previous = r.b;
@@ -220,13 +248,18 @@ export function change(s, request) {
   const { op, a, b, id, n, legs } = request;
   const current = s.runs[id];
   const before = current?.stage;
+  const priorQuantity = current?.n;
   apply(s, request);
   const event = {
     uid: crypto.randomUUID(),
     at: Date.now(),
     op: op === "next" ? (before === 0 ? "pickup" : "delivery") : op,
   };
-  if (op === "batch") {
+  if (op === "return") {
+    event.n = priorQuantity;
+    event.site = s.sites[current.a].name;
+    event.item = s.sites[current.a].item;
+  } else if (op === "batch") {
     event.n = legs[0].n + legs[1].n;
     event.site = legs.map((l) => s.sites[l.b].name).join(" + ");
   } else {
@@ -235,6 +268,20 @@ export function change(s, request) {
     event.n = current?.n ?? n;
     event.site = site.name;
     event.item = site.item;
+  }
+  if (["receive", "redirect"].includes(op) && priorQuantity > current.n) {
+    event.remaining = priorQuantity - current.n;
+    s.events = [
+      {
+        uid: crypto.randomUUID(),
+        at: event.at,
+        op: "decline",
+        site: s.sites[s.runs.at(-1).b].name,
+        n: event.remaining,
+        item: event.item,
+      },
+      ...(s.events || []),
+    ];
   }
   s.events = [event, ...(s.events || [])].slice(0, 100);
 }

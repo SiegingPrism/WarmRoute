@@ -1,5 +1,6 @@
 let events = [];
 const actions = {
+  return: "Returned to hub",
   expired: "Reservation expired",
   donate: "Donation received",
   register: "Shelter added",
@@ -67,7 +68,9 @@ function impact() {
             "</p>",
         )
         .join("") +
-      "<h3>Shelters reached</h3>" +
+      '<button type=button onclick="exportImpact()">' +
+      tr("Download delivery CSV", "डिलीवरी CSV डाउनलोड करें") +
+      "</button><h3>Shelters reached</h3>" +
       bars
         .map(
           ([name, n]) =>
@@ -96,15 +99,16 @@ function community() {
     !!demo ||
     !!page ||
     role !== "coordinator" ||
-    sessionStorage.compact === "yes";
-  $("#home").hidden = !!demo;
+    sessionStorage.compact !== "no";
+  $("#home").hidden = false;
 }
 function welcome() {
+  if (demo) return;
   sessionStorage.compact = "no";
   role = sessionStorage.role = "coordinator";
   go(0);
 }
-function donate() {
+function donate(hubId) {
   const choices = sites
     .map((p, i) =>
       !p.type && (role === "coordinator" || i === facility)
@@ -123,11 +127,12 @@ function donate() {
       send({ op: "donate", a, v: sites[a].v, n: +$("#amount").value });
     },
   );
+  if (hubId != null) $("#hub").value = hubId;
 }
 function onboard() {
   modal(
     "Add shelter",
-    `<label>Shelter name<input id=siteName required minlength=2 maxlength=55 pattern="[\\p{L}\\p{M}0-9 .'\\-]+"></label><label>Items needed<select id=kind><option value=Blankets>Blankets</option><option value=Jackets>Jackets</option></select></label><label>Quantity<input id=amount required type=number min=1 max=9999></label><label>Priority<select id=level><option>Standard</option><option>Urgent</option></select></label><p>Enter Delhi coordinates. New sites use straight-line estimates.</p><div class=coords><label>Latitude<input id=lat type=number step=any min=28.4 max=28.9 required placeholder=28.642></label><label>Longitude<input id=lon type=number step=any min=76.8 max=77.4 required placeholder=77.211></label></div>`,
+    `<label>Shelter name<input id=siteName required minlength=2 maxlength=55 pattern="[\\p{L}\\p{M}0-9 .'\\-]+"></label><label>Items needed<select id=kind><option value=Blankets>Blankets</option><option value=Jackets>Jackets</option></select></label><label>Quantity<input id=amount required type=number min=1 max=9999></label><label>Priority<select id=level><option>Standard</option><option>Urgent</option></select></label><p>${tr("Tap the map or enter Delhi coordinates. New routes use straight-line estimates.", "नक्शे पर स्थान चुनें या दिल्ली के निर्देशांक दर्ज करें। नए मार्ग सीधी दूरी दिखाते हैं।")}</p><div id=pinboard></div><div class=coords><label>Latitude<input id=lat type=number step=any min=28.4 max=28.9 required placeholder=28.642></label><label>Longitude<input id=lon type=number step=any min=76.8 max=77.4 required placeholder=77.211></label></div>`,
     "Save shelter",
     () => {
       const name = $("#siteName").value.trim();
@@ -157,6 +162,7 @@ function onboard() {
       );
     },
   );
+  sitePicker();
   $("#siteName").oninput = (e) => e.target.setCustomValidity("");
 }
 function handoff(r) {
@@ -182,16 +188,33 @@ function verify(id) {
       r.n +
       " " +
       sites[r.a].item +
-      '</p><label>Scan a QR photo<input type=file accept="image/*" capture=environment id=photo></label><label>Or enter delivery code<input id=code required maxlength=8 pattern="[a-zA-Z0-9]{1,8}" autocomplete=off></label><p id=error role=alert></p>',
+      "</p><label>" +
+      tr("Quantity accepted", "स्वीकृत मात्रा") +
+      '<input id=accepted required type=number min=1 max="' +
+      r.n +
+      '" value="' +
+      r.n +
+      '"></label><p id=balance></p><label>Scan a QR photo<input type=file accept="image/*" capture=environment id=photo></label><label>Or enter delivery code<input id=code required maxlength=8 pattern="[a-zA-Z0-9]{1,8}" autocomplete=off></label><p id=error role=alert></p>',
     "Confirm receipt",
     () =>
       send({
         op: "receive",
+        n: +$("#accepted").value,
         id,
         v: r.key,
         code: $("#code").value.trim().toUpperCase(),
       }),
   );
+  $("#accepted").oninput = () => {
+    const left = r.n - Number($("#accepted").value);
+    $("#balance").textContent =
+      left > 0
+        ? tr(
+            left + " items will remain with the volunteer for reassignment.",
+            left + " वस्तुएँ स्वयंसेवक के पास रहेंगी।",
+          )
+        : "";
+  };
   $("#photo").onchange = async (e) => {
     const field = $("#code"),
       error = $("#error");

@@ -7,12 +7,17 @@ function compare(x, y) {
     Number(y.urgent) - Number(x.urgent) || cold(y.b) - cold(x.b) || x.d - y.d
   );
 }
-function plan(matches, stock, dist, capacity) {
+function plan(matches, stock, dist, capacity, start = -1, balanced = false) {
   let best;
   for (const x of matches)
     for (const y of matches) {
       if (x.b === y.b || compare(x, y) > 0) continue;
-      const first = Math.min(x.n, capacity);
+      const shared = x.a === y.a;
+      const limit = Math.min(capacity, shared ? stock[x.a].n : Infinity);
+      const first = Math.min(
+        x.n,
+        balanced ? Math.max(Math.ceil(limit / 2), limit - y.n) : limit,
+      );
       const second = Math.min(
         y.n,
         capacity - first,
@@ -29,6 +34,11 @@ function plan(matches, stock, dist, capacity) {
         [x.a, x.b, y.a, y.b],
       ]) {
         const path = stops.filter((v, i) => v !== stops[i - 1]);
+        if (
+          new Set(path).size !== path.length ||
+          (start >= 0 && path[0] !== start)
+        )
+          continue;
         const km = path
           .slice(1)
           .reduce((sum, id, i) => sum + dist(path[i], id), 0);
@@ -76,7 +86,7 @@ function planner() {
   let route;
   modal(
     "Plan two deliveries",
-    "<p>Collect within 30 minutes or the reservation will be released.</p>Vehicle capacity in items<input type=number id=capacity value=60 min=2 max=9999 required><div id=itinerary></div>",
+    `<div class="planfields"><label>${tr("Capacity (items)", "क्षमता (वस्तुएँ)")}<input type=number id=capacity value=60 min=2 max=9999 required></label><label>${tr("First pickup", "पहला पिकअप")}<select id=startHub><option value="-1">${tr("Any hub", "कोई भी केंद्र")}</option>${sites.map((s, i) => (!s.type && s.n ? '<option value="' + i + '">' + s.name + "</option>" : "")).join("")}</select></label></div><label>${tr("Allocation", "वितरण")}<select id=allocation><option value="fill">${tr("Fill the higher priority request first", "पहले प्राथमिक माँग पूरी करें")}</option><option value="split">${tr("Share capacity across both stops", "दोनों पड़ावों में क्षमता बाँटें")}</option></select></label><div id=itinerary></div><p>Collect within 30 minutes or the reservation will be released.</p>`,
     "Reserve both for " + user,
     () => {
       if (route)
@@ -85,7 +95,16 @@ function planner() {
   );
   function update() {
     const cap = $("#capacity");
-    route = cap.validity.valid && plan(pairs, sites, distance, +cap.value);
+    route =
+      cap.validity.valid &&
+      plan(
+        pairs,
+        sites,
+        distance,
+        +cap.value,
+        +$("#startHub").value,
+        $("#allocation").value === "split",
+      );
     form.querySelector(".primary").disabled = !route;
     $("#itinerary").innerHTML = route
       ? "<b>" +
@@ -93,10 +112,12 @@ function planner() {
         " items · " +
         route.km.toFixed(1) +
         travel(route.path) +
-        '</b><div id="journey"></div><ol>' +
+        '</b><div class="meter"><div style="width:' +
+        (100 * route.score[2]) / +cap.value +
+        '%"></div></div><div id="journey"></div><ol>' +
         route.path
           .map(
-            (i) =>
+            (i, k) =>
               "<li>" +
               sites[i].name +
               "<br><span>" +
@@ -106,16 +127,30 @@ function planner() {
                 .reduce((s, l) => s + l.n, 0) +
               " " +
               sites[i].item +
-              "</span></li>",
+              "</span>" +
+              (k
+                ? "<small>" +
+                  distance(route.path[k - 1], i).toFixed(1) +
+                  travel([route.path[k - 1], i]) +
+                  "</small>"
+                : "") +
+              "</li>",
           )
           .join("") +
         "</ol>" +
         directions(route.path) +
         "<p>Prioritises urgent requests, cold risk, then quantity and shorter distance. Travel to the first pickup is excluded.</p>"
-      : "<p>Increase capacity or claim a single pickup. The first request is filled before adding another.</p>";
+      : "<p>" +
+        tr(
+          "No two-stop plan fits. Try sharing capacity, changing the first pickup or selecting a single delivery.",
+          "दो पड़ाव संभव नहीं हैं। क्षमता बाँटें, पहला केंद्र बदलें या एक डिलीवरी चुनें।",
+        ) +
+        "</p>";
     journey(route?.path);
   }
   $("#capacity").oninput = update;
+  $("#allocation").onchange = update;
+  $("#startHub").onchange = update;
   update();
 }
 async function refreshWeather() {

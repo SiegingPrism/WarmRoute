@@ -20,24 +20,47 @@ const icon = (n) => '<i data-lucide="' + n + '"></i>',
   paint = () => lucide.createIcons();
 const map = L.map("map", { zoomControl: false, scrollWheelZoom: false }),
   layer = L.layerGroup().addTo(map);
-L.tileLayer("/tiles/{z}/{x}/{y}.png", {
+const tiles = L.tileLayer("/tiles/{z}/{x}/{y}.png", {
   attribution:
     "© <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap contributors</a>",
   minZoom: 10,
   maxZoom: 19,
 }).addTo(map);
+tiles.on("tileerror", () => {
+  $("#tileNotice").hidden = false;
+  $("#tileNotice").textContent = tr(
+    "Some map tiles are unavailable. Routes still work.",
+    "नक्शे के कुछ भाग उपलब्ध नहीं हैं। मार्ग देख सकते हैं।",
+  );
+});
+tiles.on("loading", () => {
+  $("#tileNotice").hidden = true;
+});
 L.control.zoom({ position: "bottomright" }).addTo(map);
 const loc = (i) => [sites[i].x, sites[i].y];
 function draw() {
   layer.clearLayers();
-  function pin(pt, t, txt) {
+  markers.clear();
+  if (demo) {
+    spotlight = null;
+    mapFilter = "all";
+  }
+  if (
+    spotlight &&
+    !pairs.some((p) => p.a === spotlight.a && p.b === spotlight.b)
+  )
+    spotlight = null;
+  function pin(pt, t, txt, index) {
     if (hidden.has(t)) return;
-    L.marker(pt, {
+    const marker = L.marker(pt, {
+      title: sites[index]?.name || tr("In transit", "रास्ते में"),
       icon: L.divIcon({
         className: "",
         iconSize: [35, 35],
         html:
-          '<div class=pin style="--c:' +
+          '<div class="pin ' +
+          (sites[index]?.urgent && sites[index]?.n ? "hot" : "") +
+          '" style="--c:' +
           colors[t] +
           '">' +
           icon(icons[t]) +
@@ -46,30 +69,44 @@ function draw() {
     })
       .addTo(layer)
       .bindPopup(txt);
+    if (index != null) markers.set(index, marker);
   }
-  sites.forEach((s, i) =>
-    pin(
-      loc(i),
-      s.type,
+  sites.forEach((s, i) => {
+    if (!visibleSite(s, i)) return;
+    const best = pairs.findIndex((p) => p.a === i || p.b === i);
+    const forecast = weather?.lows[i];
+    const info =
       "<b>" +
-        s.name +
-        "</b><p>" +
-        s.n +
-        " " +
-        s.item +
-        " " +
-        (s.type ? "needed" : "available") +
-        "</p>" +
-        (demo || role !== "coordinator"
-          ? ""
-          : btn("Update", "edit(" + i + ")")),
-    ),
-  );
+      s.name +
+      "</b><p>" +
+      s.n +
+      " " +
+      s.item +
+      " " +
+      (s.type ? "needed" : "available") +
+      (forecast != null ? " · " + forecast + "°C" : "") +
+      "</p>";
+    const actions = demo
+      ? ""
+      : '<div class="flex">' +
+        (best >= 0
+          ? btn(tr("Show route", "मार्ग देखें"), "previewPair(" + best + ")")
+          : "") +
+        (role === "coordinator" ? btn("Update", "edit(" + i + ")") : "") +
+        "</div>";
+    pin(loc(i), s.type, info + actions, i);
+  });
   runs
-    .filter((r) => r.stage === 1 && !hidden.has(2))
+    .filter(
+      (r) =>
+        r.stage === 1 &&
+        !hidden.has(2) &&
+        !spotlight &&
+        (mapFilter === "all" ||
+          mapFilter === sites[r.a].item ||
+          (mapFilter === "urgent" && sites[r.b].urgent)),
+    )
     .forEach((r) => {
-      const a = loc(r.a),
-        b = loc(r.b);
       const line = routeLine(
         layer,
         r.a,
@@ -101,13 +138,18 @@ function draw() {
     const end = step >= 4 ? 7 : 4;
     routeLine(layer, 0, end, step === 3 ? "#be3741" : "#e85517", step === 3);
   }
+  mapControls();
   paint();
 }
 function toggle(i) {
+  spotlight = null;
+  mapFilter = "all";
   hidden.has(i) ? hidden.delete(i) : hidden.add(i);
   draw();
 }
 function go(i) {
+  if (document.body.classList.contains("wide-map")) expandMap();
+  if (i) spotlight = null;
   page = i;
   render();
   window.scrollTo(0, 0);
@@ -128,6 +170,7 @@ function render() {
     )
     .join("");
   $("nav").children[page].className = "selected";
+  $("nav").children[page].setAttribute("aria-current", "page");
   $("#heading").textContent = [
     "Relief overview",
     "Available pickups",
@@ -185,7 +228,9 @@ function render() {
   pairs.sort(demo ? (x, y) => y.urgent - x.urgent || x.d - y.d : compare);
   const cards = pairs.map(
     ({ a, b, d, n, urgent }, i) =>
-      '<div class=pick onclick="claim(' +
+      '<div class=pick data-pair="' +
+      i +
+      '" onclick="claim(' +
       i +
       ')"><div class=row><b>' +
       n +
@@ -204,9 +249,21 @@ function render() {
       (!demo && weather?.lows[b] != null
         ? " · " + weather.lows[b] + "°C"
         : "") +
-      "</div></div><button>Claim " +
+      '</div></div><button onclick="event.stopPropagation();claim(' +
+      i +
+      ')">Claim ' +
       icon("arrow-up-right") +
-      "</button></div></div>",
+      '</button></div><div class=pickmeta><button class=trace onclick="event.stopPropagation();previewPair(' +
+      i +
+      ')">' +
+      icon("map") +
+      tr("Show route", "मार्ग देखें") +
+      "</button><span>" +
+      icon("clock-3") +
+      (useRoads([a, b])
+        ? Math.ceil(roads.durations[a][b] / 60) + " min"
+        : tr("Direct estimate", "सीधी दूरी")) +
+      "</span></div></div>",
   );
   const empty = "<p>No matching pickups available.</p>";
   $("#matches").innerHTML =
@@ -225,7 +282,9 @@ function render() {
     .sort((x, y) => x.stage - y.stage)
     .map(
       (r) =>
-        "<div class=line><b>" +
+        '<div class=line data-record="' +
+        r.i +
+        '"><b>' +
         sites[r.a].name +
         " → " +
         sites[r.b].name +
@@ -251,30 +310,14 @@ function render() {
   $("#list").innerHTML =
     page === 1
       ? "<div class=cards>" +
-        cards.map((c) => "<article>" + c + "</article>").join("") +
+        cards
+          .map((c, i) => "<article data-record=" + i + ">" + c + "</article>")
+          .join("") +
         "</div>" +
         (cards.length ? "" : empty)
       : page === 3
         ? "<div class=cards>" +
-          sites
-            .map(
-              (s, i) =>
-                "<article class=entry><h3>" +
-                s.name +
-                "</h3><p>" +
-                s.n +
-                " " +
-                s.item +
-                " " +
-                (s.type ? "needed" : "available") +
-                (s.urgent ? " · Urgent" : "") +
-                "</p>" +
-                (demo || role !== "coordinator"
-                  ? ""
-                  : btn("Update", "edit(" + i + ")")) +
-                "</article>",
-            )
-            .join("") +
+          sites.map((s, i) => inventoryCard(s, i)).join("") +
           "</div>"
         : "<article><div class=row><h2>" +
           (page ? "Run history" : "Active runs") +
@@ -286,6 +329,7 @@ function render() {
   if (demo) showDemo();
   roleView();
   community();
+  enhance();
   tick();
   if (!page && !$("#grid").hidden) {
     map.invalidateSize();
@@ -294,7 +338,7 @@ function render() {
 }
 function modal(title, html, submit, fn) {
   form.innerHTML =
-    "<h2>" +
+    '<h2 id="dialogTitle">' +
     title +
     "</h2>" +
     html +
@@ -306,6 +350,7 @@ function modal(title, html, submit, fn) {
     fn();
   };
   box.showModal();
+  box.scrollTop = 0;
   tick();
 }
 function profile() {
@@ -396,7 +441,9 @@ function claim(i) {
       '<div id="journey"></div>' +
       directions([a, b]) +
       "<p>Collect within 30 minutes or the reservation will be released.</p>" +
+      "<b>" +
       sites[a].item +
+      "</b>" +
       quantity(n, n) +
       "Volunteer · " +
       user,
@@ -405,21 +452,86 @@ function claim(i) {
   );
   journey([a, b]);
   $("#num").min = 1;
+  const number = $("#num");
+  number.insertAdjacentHTML(
+    "beforebegin",
+    '<div class="quantityRow">' +
+      tr("Quantity", "मात्रा") +
+      "<button type=button id=half>" +
+      tr("Half", "आधा") +
+      "</button><button type=button id=full>" +
+      tr("All", "सभी") +
+      "</button></div>",
+  );
+  number.insertAdjacentHTML(
+    "afterend",
+    "<p id=afterClaim aria-live=polite></p>",
+  );
+  function previewQuantity() {
+    const amount = +number.value;
+    $("#afterClaim").textContent = number.validity.valid
+      ? tr(
+          "After pickup · " +
+            (sites[a].n - amount) +
+            " available · " +
+            (sites[b].n - amount) +
+            " still needed",
+          "पिकअप के बाद · " +
+            (sites[a].n - amount) +
+            " उपलब्ध · " +
+            (sites[b].n - amount) +
+            " अभी आवश्यक",
+        )
+      : "";
+  }
+  $("#half").onclick = () => {
+    number.value = Math.ceil(n / 2);
+    previewQuantity();
+  };
+  $("#full").onclick = () => {
+    number.value = n;
+    previewQuantity();
+  };
+  number.oninput = previewQuantity;
+  previewQuantity();
 }
 function manage(id) {
   if (demo) return;
   const r = runs[id],
     data = { id, v: r.key };
   const canRedirect = role === "coordinator" || r.declined;
-  const options = !canRedirect
-    ? ""
-    : sites
-        .map((s, i) =>
-          s.type && i !== r.b && s.n >= r.n && s.item === sites[r.a].item
-            ? "<option value=" + i + ">" + s.name + "</option>"
-            : "",
+  const alternatives = canRedirect
+    ? sites
+        .map((s, b) => ({
+          s,
+          b,
+          d: distance(r.stage ? r.b : r.a, b),
+          urgent: s.urgent,
+        }))
+        .filter(
+          ({ s, b }) =>
+            s.type &&
+            b !== r.b &&
+            s.item === sites[r.a].item &&
+            s.n > 0 &&
+            (r.declined || s.n >= r.n),
         )
-        .join("");
+        .sort(compare)
+    : [];
+  const options = alternatives
+    .map(
+      ({ s, b }) =>
+        '<option value="' +
+        b +
+        '">' +
+        s.name +
+        " · " +
+        s.n +
+        " " +
+        tr("needed", "आवश्यक") +
+        "</option>",
+    )
+    .join("");
   modal(
     r.n + " " + sites[r.a].item,
     "<p>" +
@@ -435,10 +547,22 @@ function manage(id) {
       (!canRedirect
         ? ""
         : options
-          ? "Redirect if the original shelter no longer needs these items. Its open request will stay unchanged.<select id=dest>" +
+          ? '<div class="reroute"><label>' +
+            tr("New destination", "नया गंतव्य") +
+            "<select id=dest>" +
             options +
-            "</select><button type=button id=redirect>Redirect entire delivery</button>"
-          : "<p>No other shelter needs this full load.</p>") +
+            "</select></label><div id=redirectHint></div><button type=button id=redirect></button></div>"
+          : "<p>" +
+            tr(
+              "No matching demand at another shelter.",
+              "अन्य आश्रय में इस सामान की माँग नहीं है।",
+            ) +
+            "</p>") +
+      (r.declined && r.stage === 1
+        ? "<button type=button id=returnStock>" +
+          tr("Return to collection point", "संग्रह केंद्र पर लौटाएँ") +
+          "</button>"
+        : "") +
       (!r.stage
         ? "<button type=button id=cancel>Release reservation</button>"
         : ""),
@@ -457,9 +581,57 @@ function manage(id) {
     refuse.onclick = () => send({ ...data, op: "decline" });
     form.append(refuse);
   }
-  if (options)
-    $("#redirect").onclick = () =>
-      send({ ...data, op: "redirect", b: +$("#dest").value });
+  if (options) {
+    function destination() {
+      const b = +$("#dest").value;
+      const n = Math.min(r.n, sites[b].n),
+        left = r.n - n;
+      const origin = r.stage ? r.b : r.a;
+      $("#redirectHint").innerHTML =
+        '<div id="journey"></div><p>' +
+        sites[origin].name +
+        " → " +
+        sites[b].name +
+        " · " +
+        distance(origin, b).toFixed(1) +
+        travel([origin, b]) +
+        "</p><b>" +
+        (left
+          ? tr(
+              left + " remain on hold with the volunteer",
+              left + " वस्तुएँ स्वयंसेवक के पास रहेंगी",
+            )
+          : tr("Entire load", "पूरा सामान")) +
+        "</b>";
+      journey([origin, b]);
+      $("#redirect").textContent = tr(
+        "Redirect " + n + " items",
+        n + " वस्तुएँ भेजें",
+      );
+      $("#redirect").onclick = () => send({ ...data, op: "redirect", b, n });
+    }
+    $("#dest").onchange = destination;
+    destination();
+  }
+  if ($("#returnStock"))
+    $("#returnStock").onclick = () =>
+      modal(
+        tr("Confirm physical return", "वापसी की पुष्टि करें"),
+        "<p>" +
+          r.n +
+          " " +
+          sites[r.a].item +
+          " → " +
+          sites[r.a].name +
+          "</p><p>" +
+          tr(
+            "Confirm only after the hub receives these items. This restores available stock.",
+            "केंद्र को सामान वापस मिलने के बाद ही पुष्टि करें। इससे भंडार बढ़ेगा।",
+          ) +
+          "</p>",
+        tr("Confirm return", "वापसी पक्की करें"),
+        () => send({ ...data, op: "return" }),
+      );
   if (!r.stage) $("#cancel").onclick = () => send({ ...data, op: "cancel" });
 }
 function notify(msg) {
@@ -491,6 +663,9 @@ async function send(body, target) {
     if (!res.ok && res.status !== 409) throw Error("Server error");
     const data = JSON.parse(raw);
     $("#live").textContent = "Live";
+    $("#connection").hidden = true;
+    $("#live").classList.remove("urgent");
+    if (!body && box.open) return;
     if (body?.op === "receive" && !res.ok && $("#error")) {
       $("#error").textContent = "Invalid or expired code. Check the delivery.";
       return;
@@ -502,7 +677,12 @@ async function send(body, target) {
           ? "Changes saved"
           : "Availability changed. Review the latest quantities.",
       );
-      if (res.ok && target) page = target;
+      if (res.ok && target) {
+        page = target;
+        filterPage = -1;
+        if (document.body.classList.contains("wide-map")) expandMap();
+        window.scrollTo(0, 0);
+      }
     }
     if (last !== raw || body) {
       const added = sites.length < data.sites.length;
@@ -523,10 +703,29 @@ async function send(body, target) {
         );
       render();
       last = raw;
+      if (res.status === 409 && ["claim", "batch"].includes(body?.op))
+        showAlternatives(body);
+      if (res.ok && body?.op === "receive" && events[0]?.remaining)
+        notify(
+          tr(
+            "Receipt saved. " +
+              events[0].remaining +
+              " items need redirection.",
+            "प्राप्ति दर्ज हुई। " +
+              events[0].remaining +
+              " वस्तुओं के लिए नया गंतव्य चुनें।",
+          ),
+        );
     }
   } catch (e) {
     console.error(e);
     $("#live").textContent = "Offline";
+    $("#live").classList.add("urgent");
+    $("#connection").hidden = false;
+    $("#connection").textContent = tr(
+      "Connection lost. Showing the last update while we reconnect.",
+      "कनेक्शन टूट गया। फिर से जुड़ने तक पिछला अपडेट दिख रहा है।",
+    );
     if (body) notify("Could not confirm update. Refresh to check.");
   } finally {
     if (body) saving = false;

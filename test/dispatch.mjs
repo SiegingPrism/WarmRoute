@@ -90,3 +90,25 @@ test("receipts reject incorrect codes, redirects and replay", () => {
   assert.throws(() => change(state, receive));
   assert.equal(state.events.length, 2);
 });
+
+test("small vehicles can opt into a shared load and choose a first pickup", () => {
+  const c = vm.createContext({});
+  vm.runInContext(readFileSync("public/dispatch.js", "utf8"), c);
+  const pairs = [
+    { a: 0, b: 2, n: 20, urgent: true, d: 1 },
+    { a: 1, b: 3, n: 20, urgent: false, d: 2 },
+  ];
+  const stock = [{ n: 20 }, { n: 20 }];
+  const trip = c.plan(pairs, stock, () => 1, 9, 1, true);
+  assert.equal(trip.path[0], 1);
+  assert.equal(trip.legs[0].n, 5);
+  assert.equal(trip.legs[1].n, 4);
+  assert.equal(
+    c.plan(pairs, stock, () => 1, 9, 1, false),
+    undefined,
+  );
+  assert.equal(
+    c.plan(pairs, stock, () => 1, 9, 4, true),
+    undefined,
+  );
+});

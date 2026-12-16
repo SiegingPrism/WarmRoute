@@ -269,3 +269,11 @@ function phrases(word) {
       text = text.replace(actions[key], hindi[actions[key]]);
   return text;
 }
+Object.assign(hindi, {
+  Workspace: "कार्यस्थल",
+  Tools: "साधन",
+  "Returned to hub": "केंद्र पर वापस",
+  "Show route": "मार्ग देखें",
+  "All sites": "सभी स्थान",
+  "Recent activity": "हाल की गतिविधि",
+});

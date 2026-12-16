@@ -8,6 +8,7 @@
     rel="stylesheet"
     href="style.css"
   />
+  <link rel="stylesheet" href="workspace.css" />
   <script src="leaflet.js"></script>
   <script src="lucide.min.js"></script>
   <header>
@@ -20,10 +21,56 @@
         onkeydown="if (event.key === 'Enter') welcome();"
         ><i data-lucide="route"></i>WarmRoute</strong
       >
+      <div class="rail-label">Workspace</div>
       <nav></nav>
+      <div class="rail-label">Tools</div>
+      <div id="community" hidden>
+        <button id="give" onclick="donate()">
+          <i data-lucide="package-plus"></i>Donation
+        </button>
+        <button id="newsite" onclick="onboard()">
+          <i data-lucide="house-plus"></i>Add shelter
+        </button>
+        <button onclick="impact()">
+          <i data-lucide="chart-column"></i>Impact
+        </button>
+        <button onclick="activity()">
+          <i data-lucide="bell"></i>Activity<em id="unread" hidden></em>
+        </button>
+        <button id="language" onclick="switchLanguage()">हिन्दी</button>
+      </div>
+      <div id="railart" aria-hidden="true"><div class="city"></div></div>
+      <div id="rolebar" hidden>
+        <label
+          >Demo role
+          <select id="role" onchange="switchRole(this.value)">
+            <option value="coordinator">Coordinator</option>
+            <option value="volunteer">Volunteer</option>
+            <option value="shelter">Shelter</option>
+            <option value="hub">Collection point</option>
+          </select></label
+        ><select
+          hidden
+          aria-label="Location"
+          id="location"
+          onchange="
+            facility = +this.value;
+            sessionStorage.facility = facility;
+            render();
+          "
+        ></select>
+      </div>
+
       <aside>
         <i data-lucide="map-pin"></i> Delhi, IN
-        <button id="avatar" onclick="profile()">AS</button>
+        <button
+          aria-label="Volunteer profile"
+          title="Volunteer profile"
+          id="avatar"
+          onclick="profile()"
+        >
+          AS
+        </button>
       </aside>
     </section>
   </header>
@@ -105,41 +152,6 @@
         </svg>
       </div>
     </div>
-    <div id="community" hidden>
-      <button id="give" onclick="donate()">
-        <i data-lucide="package-plus"></i>Donation
-      </button>
-      <button id="newsite" onclick="onboard()">
-        <i data-lucide="house-plus"></i>Add shelter
-      </button>
-      <button onclick="impact()">
-        <i data-lucide="chart-column"></i>Impact
-      </button>
-      <button onclick="activity()">
-        <i data-lucide="bell"></i>Activity<em id="unread" hidden></em>
-      </button>
-      <button id="language" onclick="switchLanguage()">हिन्दी</button>
-    </div>
-    <div id="rolebar" hidden>
-      <label
-        >Demo role
-        <select id="role" onchange="switchRole(this.value)">
-          <option value="coordinator">Coordinator</option>
-          <option value="volunteer">Volunteer</option>
-          <option value="shelter">Shelter</option>
-          <option value="hub">Collection point</option>
-        </select></label
-      ><select
-        hidden
-        aria-label="Location"
-        id="location"
-        onchange="
-          facility = +this.value;
-          sessionStorage.facility = facility;
-          render();
-        "
-      ></select>
-    </div>
     <div class="row">
       <div>
         <h1 id="heading"></h1>
@@ -153,16 +165,35 @@
         </button>
       </div>
     </div>
+    <div role="alert" id="connection" hidden></div>
     <div id="scenario" hidden></div>
     <article id="dispatch" hidden></article>
     <div id="stats"></div>
+    <div id="filters" hidden></div>
     <div id="grid">
       <article>
         <div class="row">
-          <h2>Relief map</h2>
-          <small id="live">Connecting</small>
+          <h2>Relief map <small id="live">Connecting</small></h2>
+          <div class="tools">
+            <button aria-label="Find a location" onclick="finder()">
+              <i data-lucide="search"></i></button
+            ><button aria-label="Fit all sites" onclick="fitAll()">
+              <i data-lucide="scan"></i></button
+            ><button
+              id="expandMap"
+              aria-label="Expand map"
+              onclick="expandMap()"
+            >
+              <i data-lucide="maximize-2"></i>
+            </button>
+          </div>
         </div>
-        <div id="map"></div>
+        <div id="atlas">
+          <div id="map"></div>
+          <div id="tileNotice" hidden role="status"></div>
+          <div id="layers"></div>
+          <div id="focus" hidden></div>
+        </div>
         <footer></footer>
       </article>
       <article>
@@ -176,10 +207,18 @@
       </article>
     </div>
     <div id="list"></div>
+    <div id="pulse" hidden></div>
     <p id="source"></p>
   </main>
-  <dialog>
-    <button class="close" onclick="box.close()" aria-label="Close">×</button>
+  <dialog aria-labelledby="dialogTitle">
+    <button
+      aria-label="Close"
+      class="close"
+      onclick="box.close()"
+      aria-label="Close"
+    >
+      ×
+    </button>
     <form id="form"></form>
   </dialog>
   <div role="status" id="toast" hidden></div>
@@ -193,5 +232,6 @@
   <script src="roles.js"></script>
   <script src="dispatch.js"></script>
   <script src="demo.js"></script>
+  <script src="workspace.js"></script>
   <script src="app.js"></script>
 </html>

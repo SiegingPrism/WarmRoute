@@ -19,3 +19,13 @@ Open the coordinator overview in English. Select **Run demo** before presenting.
 - **How do we know an item arrived?** The guided demo uses a manual completion. For a second demonstration, use two tabs outside the sandbox. Claim and collect as Volunteer, show the QR under Manage, then select the matching Shelter and Verify receipt. Impact reports the two completion methods separately. Roles are simulated.
 
 For a clean rehearsal, use a new in-memory local server or replay the sandbox. Do not clear shared inventory.
+
+## Optional live challenge | A shelter can accept only part of the load
+
+Use a fresh local test room with two tabs. Outside the guided sandbox these actions change the shared inventory.
+
+1. In Volunteer mode, search Pickups for Paharganj. Choose **Show route**, then claim 20 blankets. Mark the load picked up and show the QR.
+2. In Shelter mode, select Paharganj. Open **Verify receipt**, set the accepted quantity to 12 and scan or enter the code.
+3. In the volunteer tab close the QR dialog so polling resumes. **My runs** shows 12 confirmed blankets and a separate held balance of eight.
+4. Manage the held balance. Review a new shelter’s outstanding demand and route, then redirect the eight items. If there is no destination, only record a return after physically handing the blankets back to the hub.
+5. Open **Impact**. The CSV should include the 12 received blankets. The remaining eight appear only after delivery.

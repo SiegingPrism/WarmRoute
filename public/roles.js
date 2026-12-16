@@ -98,7 +98,7 @@ function roleView() {
     .map((r, id) => ({ ...r, id }))
     .filter((r) => (shelter ? r.b : r.a) === facility && r.stage < 2);
   const incoming = jobs
-    .filter((r) => !r.declined && (shelter || !r.stage))
+    .filter((r) => (shelter ? !r.declined : !r.stage))
     .reduce((sum, r) => sum + r.n, 0);
   const action = shelter ? "Update request" : "Update stock";
   $("#list").innerHTML =
