@@ -28,4 +28,12 @@ This design is for small teams and fictional data. Each room is limited to 390 K
 
 Overview and Pickups use Open-Meteo hourly forecasts for the five shelter coordinates. The displayed time is the fetch time in India. Nearby shelters can share a weather grid cell. The server caches the lowest temperature across the current hour and next eleven hourly points for up to 15 minutes. Incomplete or out-of-window data disables weather ranking. Urgency wins, followed by low temperatures at or below 10°C, then distance. The threshold is a demo assumption. The sandbox ignores weather.
 
-Plan two deliveries compares pairs of distinct shelters. It fills the higher-ranked request first, allows a partial second request and checks shared hub stock. Capacity counts items across both loads. Candidates are ranked by urgent stops, total cold priority, quantity and straight-line distance. Routes start at the first hub and omit return travel. Both reservations commit together. Each handoff can then be managed separately in My runs.
+Plan two deliveries compares pairs of distinct shelters. It fills the higher-ranked request first, allows a partial second request and checks shared hub stock. Capacity counts items across both loads. Candidates are ranked by urgent stops, total cold priority, quantity and estimated road distance. Routes start at the first hub and omit return travel. Both reservations commit together. Each handoff can then be managed separately in My runs.
+
+## Demo roles and road estimates
+
+Use Demo role in separate tabs to coordinate a handoff. Volunteers claim and manage their own runs. Shelters adjust needs and decline incoming loads. Collection points maintain available stock. Coordinators can manage all locations and launch the isolated demo. Anyone can switch roles. These are workflow checks, not authenticated permissions.
+
+The bundled OSRM driving matrix covers all nine fictional locations in both directions. Regenerate with `node scripts/roads.mjs` after changing sites. Data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), routing by [OSRM](https://project-osrm.org/). Durations exclude traffic and loading time. The map shows schematic lines. Google Maps opens only on request and may choose a different route. Coordinate mismatches trigger labelled straight-line estimates.
+
+Run `python test/roles.py` with Playwright and Chromium against a fresh `DB=:memory: PORT=3001 node server.mjs` for the three-session handoff test.

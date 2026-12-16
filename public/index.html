@@ -21,6 +21,26 @@
     </section>
   </header>
   <main>
+    <div id="rolebar" hidden>
+      <label
+        >Demo role
+        <select id="role" onchange="switchRole(this.value)">
+          <option value="coordinator">Coordinator</option>
+          <option value="volunteer">Volunteer</option>
+          <option value="shelter">Shelter</option>
+          <option value="hub">Collection point</option>
+        </select></label
+      ><select
+        hidden
+        aria-label="Location"
+        id="location"
+        onchange="
+          facility = +this.value;
+          sessionStorage.facility = facility;
+          render();
+        "
+      ></select>
+    </div>
     <div class="row">
       <div>
         <h1 id="heading"></h1>
@@ -57,13 +77,15 @@
       </article>
     </div>
     <div id="list"></div>
-    <p>WarmRoute · Demo data · Distances are straight-line estimates</p>
+    <p id="source"></p>
   </main>
   <dialog>
     <button class="close" onclick="box.close()" aria-label="Close">×</button>
     <form id="form"></form>
   </dialog>
   <div id="toast" hidden></div>
+  <script src="roads.js"></script>
+  <script src="roles.js"></script>
   <script src="dispatch.js"></script>
   <script src="demo.js"></script>
   <script src="app.js"></script>

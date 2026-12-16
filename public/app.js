@@ -59,7 +59,9 @@ function draw() {
         " " +
         (s.type ? "needed" : "available") +
         "</p>" +
-        (demo ? "" : btn("Update", "edit(" + i + ")")),
+        (demo || role !== "coordinator"
+          ? ""
+          : btn("Update", "edit(" + i + ")")),
     ),
   );
   runs
@@ -171,7 +173,7 @@ function render() {
         pairs.push({
           a,
           b,
-          d: map.distance(loc(a), loc(b)) / 1000,
+          d: distance(a, b),
           n: Math.min(p.n, q.n),
           urgent: q.urgent,
         });
@@ -208,7 +210,11 @@ function render() {
   const rows = runs
     .map((r, i) => ({ ...r, i }))
     .reverse()
-    .filter((r) => (page === 2 ? r.user === user : r.stage < 2))
+    .filter((r) =>
+      page === 2
+        ? r.user === user
+        : r.stage < 2 && (role !== "volunteer" || r.user === user),
+    )
     .sort((x, y) => x.stage - y.stage)
     .map(
       (r) =>
@@ -253,7 +259,9 @@ function render() {
                 (s.type ? "needed" : "available") +
                 (s.urgent ? " · Urgent" : "") +
                 "</p>" +
-                (demo ? "" : btn("Update", "edit(" + i + ")")) +
+                (demo || role !== "coordinator"
+                  ? ""
+                  : btn("Update", "edit(" + i + ")")) +
                 "</article>",
             )
             .join("") +
@@ -266,7 +274,8 @@ function render() {
   if (page === 2) showRoutes();
   dispatchBar();
   if (demo) showDemo();
-  if (!page) {
+  roleView();
+  if (!page && !$("#grid").hidden) {
     map.invalidateSize();
     draw();
   } else paint();
@@ -313,11 +322,13 @@ function quantity(n, max) {
   );
 }
 function edit(a) {
-  if (demo) return;
+  if (demo || role === "volunteer") return;
   const s = sites[a];
   modal(
     "Update supplies",
-    'Location<select id=place onchange="edit(+this.value)">' +
+    "Location<select id=place " +
+      (role === "coordinator" ? "" : "disabled") +
+      ' onchange="edit(+this.value)">' +
       sites
         .map(
           (p, i) =>
@@ -360,7 +371,11 @@ function claim(i) {
       " → " +
       sites[b].name +
       (!demo && weather ? " · " + weather.lows[b] + "°C" : "") +
-      "</p>" +
+      "</p><b>" +
+      distance(a, b).toFixed(1) +
+      travel([a, b]) +
+      "</b>" +
+      directions([a, b]) +
       sites[a].item +
       quantity(n, n) +
       "Volunteer · " +
@@ -374,13 +389,16 @@ function manage(id) {
   if (demo) return;
   const r = runs[id],
     data = { id, v: r.key };
-  const options = sites
-    .map((s, i) =>
-      s.type && i !== r.b && s.n >= r.n && s.item === sites[r.a].item
-        ? "<option value=" + i + ">" + s.name + "</option>"
-        : "",
-    )
-    .join("");
+  const canRedirect = role === "coordinator" || r.declined;
+  const options = !canRedirect
+    ? ""
+    : sites
+        .map((s, i) =>
+          s.type && i !== r.b && s.n >= r.n && s.item === sites[r.a].item
+            ? "<option value=" + i + ">" + s.name + "</option>"
+            : "",
+        )
+        .join("");
   modal(
     r.n + " " + sites[r.a].item,
     "<p>" +
@@ -390,11 +408,14 @@ function manage(id) {
       " → " +
       sites[r.b].name +
       "</p>" +
-      (options
-        ? "Redirect if the original shelter no longer needs these items. Its open request will stay unchanged.<select id=dest>" +
-          options +
-          "</select><button type=button id=redirect>Redirect entire delivery</button>"
-        : "<p>No other shelter needs this full load.</p>") +
+      (!r.declined ? directions(r.stage ? [r.b] : [r.a, r.b]) : "") +
+      (!canRedirect
+        ? ""
+        : options
+          ? "Redirect if the original shelter no longer needs these items. Its open request will stay unchanged.<select id=dest>" +
+            options +
+            "</select><button type=button id=redirect>Redirect entire delivery</button>"
+          : "<p>No other shelter needs this full load.</p>") +
       (!r.stage
         ? "<button type=button id=cancel>Release reservation</button>"
         : ""),
@@ -406,7 +427,7 @@ function manage(id) {
     form.onsubmit = (e) => e.preventDefault();
     form.querySelector("p").textContent +=
       " · Shelter declined this load. Delivery paused.";
-  } else {
+  } else if (role === "coordinator") {
     const refuse = document.createElement("button");
     refuse.type = "button";
     refuse.textContent = "Shelter no longer needs this load";
@@ -432,7 +453,15 @@ async function send(body, target) {
   try {
     const res = await fetch(
         "/api",
-        body ? { method: "POST", body: JSON.stringify(body) } : {},
+        body
+          ? {
+              method: "POST",
+              body: JSON.stringify({
+                ...body,
+                actor: { role, facility, name: user },
+              }),
+            }
+          : {},
       ),
       raw = await res.text();
     if (token !== seq) return;

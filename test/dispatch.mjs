@@ -44,3 +44,27 @@ test("cold priority and fallback, shared stock cap", () => {
   assert.equal(r.legs[1].n, 4);
   assert.equal(r.legs[0].b, 7);
 });
+
+test("demo roles limit operations to assigned sites and volunteers", () => {
+  const state = structuredClone(seed);
+  const req = { id: 0, v: "one", op: "decline" };
+  for (const actor of [
+    { role: "hub", facility: 3 },
+    { role: "shelter", facility: 4 },
+    { role: "volunteer", name: "Dev" },
+  ])
+    assert.throws(() => change(state, { ...req, actor }));
+  change(state, { ...req, actor: { role: "shelter", facility: 7 } });
+  assert.ok(state.runs[0].declined);
+});
+test("driving estimates are directed and cover all sites", () => {
+  const ctx = vm.createContext({ sites: seed.sites, sessionStorage: {} });
+  vm.runInContext(
+    readFileSync("public/roads.js", "utf8") +
+      readFileSync("public/roles.js", "utf8"),
+    ctx,
+  );
+  assert.ok(ctx.useRoads());
+  assert.notEqual(ctx.distance(0, 4), ctx.distance(4, 0));
+  assert.match(ctx.travel([0, 4]), /by road/);
+});

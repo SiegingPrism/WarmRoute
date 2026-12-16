@@ -85,21 +85,15 @@ function planner() {
   );
   function update() {
     const cap = $("#capacity");
-    route =
-      cap.validity.valid &&
-      plan(
-        pairs,
-        sites,
-        (i, j) => map.distance(loc(i), loc(j)) / 1000,
-        +cap.value,
-      );
+    route = cap.validity.valid && plan(pairs, sites, distance, +cap.value);
     form.querySelector(".primary").disabled = !route;
     $("#itinerary").innerHTML = route
       ? "<b>" +
         route.score[2] +
         " items · " +
         route.km.toFixed(1) +
-        " km straight-line</b><ol>" +
+        travel(route.path) +
+        "</b><ol>" +
         route.path
           .map(
             (i) =>
@@ -115,7 +109,9 @@ function planner() {
               "</span></li>",
           )
           .join("") +
-        "</ol><p>Prioritises urgent requests, cold risk, then quantity and shorter distance. Travel to the first pickup is excluded.</p>"
+        "</ol>" +
+        directions(route.path) +
+        "<p>Prioritises urgent requests, cold risk, then quantity and shorter distance. Travel to the first pickup is excluded.</p>"
       : "<p>Increase capacity or claim a single pickup. The first request is filled before adding another.</p>";
   }
   $("#capacity").oninput = update;
@@ -144,7 +140,9 @@ function showRoutes() {
       "afterbegin",
       "<article class=entry><b>Remaining stops</b><p>" +
         line +
-        "</p></article>",
+        "</p>" +
+        (jobs.some((r) => r.declined) ? "" : directions(stops)) +
+        "</article>",
     );
   }
 }

@@ -546,3 +546,44 @@ button:disabled {
   opacity: 0.5;
   cursor: default;
 }
+#rolebar,
+#rolebar label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-weight: 600;
+  color: #53657a;
+}
+#rolebar {
+  margin-bottom: 18px;
+}
+#rolebar select {
+  width: auto;
+  margin: 0;
+  padding: 7px 12px;
+  font-weight: 600;
+  color: #243a52;
+}
+body:is([data-mode="shelter"], [data-mode="hub"]) :is(nav, .actions),
+body[data-mode="volunteer"] nav button:last-child {
+  display: none;
+}
+.facility {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+  margin: 20px 0;
+}
+.facility h1 {
+  margin: 6px 0;
+}
+.directions {
+  display: block;
+  color: #16628a;
+  font-weight: 600;
+  margin: 12px 0;
+}
+#source a {
+  color: inherit;
+}

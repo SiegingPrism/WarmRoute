@@ -25,7 +25,10 @@ export const seed = {
     { a: 1, b: 6, n: 36, user: "Neha Jain", stage: 2 },
   ],
 };
-export function change(s, { op, a, b, n, user, id, v, urgent, legs, path }) {
+export function change(
+  s,
+  { op, a, b, n, user, id, v, urgent, legs, path, actor },
+) {
   const r = s.runs[id],
     p = s.sites[a],
     q = s.sites[b];
@@ -33,6 +36,29 @@ export function change(s, { op, a, b, n, user, id, v, urgent, legs, path }) {
     if (!ok) throw Error("Availability changed. Review the latest quantities.");
   }
   check([a, b, id].every((i) => i === undefined || Number.isSafeInteger(i)));
+  // Demo personas are self-selected. These checks prevent workflow mistakes only.
+  if (actor && actor.role !== "coordinator") {
+    if (actor.role === "volunteer") {
+      check(
+        ["claim", "batch"].includes(op)
+          ? user === actor.name
+          : ["cancel", "next", "redirect"].includes(op) &&
+              r?.user === actor.name &&
+              (op !== "redirect" || r.declined),
+      );
+    } else {
+      check(
+        ["hub", "shelter"].includes(actor.role) &&
+          s.sites[actor.facility]?.type === Number(actor.role === "shelter"),
+      );
+      check(
+        (op === "edit" && a === actor.facility) ||
+          (op === "decline" &&
+            actor.role === "shelter" &&
+            r?.b === actor.facility),
+      );
+    }
+  }
   if (op === "batch") {
     check(Array.isArray(legs) && legs.length === 2 && legs[0].b !== legs[1].b);
     check(
