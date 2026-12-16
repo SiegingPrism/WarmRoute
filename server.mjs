@@ -1,3 +1,4 @@
+import { forecast } from "./backend/weather.mjs";
 import { seed, change, room } from "./backend/domain.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -30,6 +31,20 @@ createServer(async (req, res) => {
         "Cache-Control": "public, max-age=3600",
       });
       res.end(stdout);
+      return;
+    }
+    if (path === "/weather") {
+      res.setHeader("Content-Type", "application/json");
+      res.setHeader("Cache-Control", "no-store");
+      res.end(
+        JSON.stringify(
+          await forecast(async (url) =>
+            JSON.parse(
+              (await run("curl", ["-fsS", "--max-time", "5", url])).stdout,
+            ),
+          ),
+        ),
+      );
       return;
     }
     if (path === "/api") {

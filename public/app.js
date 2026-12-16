@@ -131,7 +131,7 @@ function render() {
   ][page];
   $("#subtitle").textContent = [
     "Track supplies, shelter needs and deliveries across Delhi.",
-    "Urgent requests first, then nearest matching supply.",
+    "Compare supply options for each open shelter request.",
     "Deliveries assigned to " + user,
     "Quantities exclude reserved supplies and covered requests.",
   ][page];
@@ -177,7 +177,7 @@ function render() {
         });
     });
   });
-  pairs.sort((x, y) => y.urgent - x.urgent || x.d - y.d);
+  pairs.sort(demo ? (x, y) => y.urgent - x.urgent || x.d - y.d : compare);
   const cards = pairs.map(
     ({ a, b, d, n, urgent }, i) =>
       '<div class=pick onclick="claim(' +
@@ -194,6 +194,7 @@ function render() {
       sites[a].name +
       "</div><div>" +
       sites[b].name +
+      (!demo && weather ? " · " + weather.lows[b] + "°C" : "") +
       "</div></div><button>Claim " +
       icon("arrow-up-right") +
       "</button></div></div>",
@@ -262,6 +263,8 @@ function render() {
           "</h2></div>" +
           (rows.join("") || "<div class=entry>No runs yet.</div>") +
           "</article>";
+  if (page === 2) showRoutes();
+  dispatchBar();
   if (demo) showDemo();
   if (!page) {
     map.invalidateSize();
@@ -356,6 +359,7 @@ function claim(i) {
       sites[a].name +
       " → " +
       sites[b].name +
+      (!demo && weather ? " · " + weather.lows[b] + "°C" : "") +
       "</p>" +
       sites[a].item +
       quantity(n, n) +
@@ -465,3 +469,5 @@ async function send(body, target) {
 }
 send();
 setInterval(() => send(), 2500);
+refreshWeather();
+setInterval(refreshWeather, 300000);

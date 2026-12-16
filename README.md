@@ -23,3 +23,9 @@ Run npm run stage after edits. This copies the backend and static files into wor
 API Gateway HTTP API routes to Lambda for the UI and JSON endpoint. The Node runtime supplies AWS SDK v3. Lambda reads a room consistently and writes its entire next state with a DynamoDB revision condition. On conflict the client receives HTTP 409 and fresh state. Unrelated concurrent edits in the same room can also conflict. Demo rooms expire via DynamoDB TTL, which can delete asynchronously. The main room persists.
 
 This design is for small teams and fictional data. Each room is limited to 390 KB of serialized data. Shared Basic authentication protects the AWS demo, and all participants have coordinator access. Use individual identities and role authorization before accepting real donations. No GPS tracking is performed.
+
+## Forecast and two-delivery planning
+
+Overview and Pickups use Open-Meteo hourly forecasts for the five shelter coordinates. The displayed time is the fetch time in India. Nearby shelters can share a weather grid cell. The server caches the lowest temperature across the current hour and next eleven hourly points for up to 15 minutes. Incomplete or out-of-window data disables weather ranking. Urgency wins, followed by low temperatures at or below 10°C, then distance. The threshold is a demo assumption. The sandbox ignores weather.
+
+Plan two deliveries compares pairs of distinct shelters. It fills the higher-ranked request first, allows a partial second request and checks shared hub stock. Capacity counts items across both loads. Candidates are ranked by urgent stops, total cold priority, quantity and straight-line distance. Routes start at the first hub and omit return travel. Both reservations commit together. Each handoff can then be managed separately in My runs.
