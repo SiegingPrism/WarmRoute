@@ -37,3 +37,15 @@ Use Demo role in separate tabs to coordinate a handoff. Volunteers claim and man
 The bundled OSRM driving matrix covers all nine fictional locations in both directions. Regenerate with `node scripts/roads.mjs` after changing sites. Data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), routing by [OSRM](https://project-osrm.org/). Durations exclude traffic and loading time. The map shows schematic lines. Google Maps opens only on request and may choose a different route. Coordinate mismatches trigger labelled straight-line estimates.
 
 Run `python test/roles.py` with Playwright and Chromium against a fresh `DB=:memory: PORT=3001 node server.mjs` for the three-session handoff test.
+
+## Donation to receipt walkthrough
+
+1. From the coordinator overview, record a physical donation at an existing collection point. Add a shelter with a unique name, one item type, quantity and Delhi coordinates. New sites have no bundled road or forecast data. Legs involving them use straight-line estimates.
+2. Claim a pickup in Volunteer mode. Mark it picked up and reopen Manage to show the delivery QR.
+3. In another tab select Shelter and the receiving location. Choose Verify receipt and take or upload a QR photo, or enter the code. Decoding runs in the browser. Confirm the receipt. Redirecting or completing a run invalidates the previous code.
+4. Impact separates shelter confirmations from manual and seeded completions. Activity retains the latest 100 successful changes. Notifications poll while dialogs are closed. The isolated guided demo does not affect these totals.
+5. Use हिन्दी to switch the main workflows to Hindi. Some descriptions, dynamic messages, names and map labels remain in English.
+
+QR matching demonstrates the workflow only. Demo clients can read run keys and switch roles. Before real use, authenticate users, restrict site access, issue private expiring receipt tokens and rate-limit verification attempts.
+
+Run python test/community.py against a fresh disposable server on port 3001 for the donation, new shelter, QR image, reporting and Hindi browser test.

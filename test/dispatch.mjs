@@ -68,3 +68,25 @@ test("driving estimates are directed and cover all sites", () => {
   assert.notEqual(ctx.distance(0, 4), ctx.distance(4, 0));
   assert.match(ctx.travel([0, 4]), /by road/);
 });
+test("receipts reject incorrect codes, redirects and replay", () => {
+  const state = structuredClone(seed);
+  const receive = {
+    op: "receive",
+    id: 0,
+    v: "one",
+    actor: { role: "shelter", facility: 7 },
+    code: "INVALID",
+  };
+  assert.throws(() => change(state, receive));
+  change(state, { op: "redirect", id: 0, b: 4, v: "one" });
+  receive.code = "ONE";
+  assert.throws(() => change(state, receive));
+  receive.actor.facility = 4;
+  receive.v = state.runs[0].key;
+  assert.throws(() => change(state, receive));
+  receive.code = receive.v.slice(0, 8).toUpperCase();
+  change(state, receive);
+  assert.equal(state.runs[0].verified, true);
+  assert.throws(() => change(state, receive));
+  assert.equal(state.events.length, 2);
+});

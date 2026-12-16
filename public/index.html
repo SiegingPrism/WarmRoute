@@ -12,7 +12,14 @@
   <script src="lucide.min.js"></script>
   <header>
     <section>
-      <strong><i data-lucide="route"></i>WarmRoute</strong>
+      <strong
+        id="home"
+        role="button"
+        tabindex="0"
+        onclick="welcome()"
+        onkeydown="if (event.key === 'Enter') welcome();"
+        ><i data-lucide="route"></i>WarmRoute</strong
+      >
       <nav></nav>
       <aside>
         <i data-lucide="map-pin"></i> Delhi, IN
@@ -21,6 +28,98 @@
     </section>
   </header>
   <main>
+    <div id="welcome" hidden>
+      <div>
+        <div class="kicker">DELHI &nbsp; / &nbsp; WINTER RELIEF</div>
+        <h1>Warmth, delivered.</h1>
+        <p>
+          Connect donated blankets and jackets with shelters that need them
+          tonight.
+        </p>
+        <div class="flex">
+          <button class="primary" onclick="donate()">Record a donation</button
+          ><button
+            onclick="
+              sessionStorage.compact = 'yes';
+              community();
+              window.scrollTo(0, 0);
+            "
+          >
+            Open dashboard →
+          </button>
+        </div>
+      </div>
+      <div id="art">
+        <svg viewBox="0 0 500 260" aria-hidden="true">
+          <circle cx="318" cy="131" r="117" fill="#ffb563" />
+          <path
+            fill="#486776"
+            d="M0 195v-28h45v-41h36v40h17v-59h40v49h40v-21h70v14h85v-28h40v31h51V92h25v67h51v64H0z"
+          />
+          <path
+            fill="#ffe0ac"
+            fill-rule="evenodd"
+            d="M257 179v-16h8V87h-7V73h12V59h13V45h47v14h14v14h12v14h-7v76h8v16zm32 0v-55a18 18 0 0136 0v55z"
+          />
+          <path
+            d="M255 84h103M265 98h84M280 61h53"
+            stroke="#ed9957"
+            stroke-width="6"
+          />
+          <path fill="#18384b" d="M0 205q120-44 277-14t223-19v88H0z" />
+          <g fill="#f8f0d8">
+            <path d="M107 115h116v90H84v-68q0-22 23-22" />
+            <path fill="#ff733b" d="M223 132h45l32 42v31h-77z" />
+          </g>
+          <path fill="#22485b" d="M234 143h29l19 27h-48z" />
+          <path
+            fill="#ed5924"
+            d="M151 177q-41-27-20-39 12-6 20 6 8-12 20-6 21 12-20 39"
+          />
+          <path d="M68 206h240" stroke="#e5a45e" stroke-width="9" />
+          <g stroke="#0e2538" stroke-width="12" fill="#ffdfaf">
+            <circle cx="122" cy="207" r="14" />
+            <circle cx="259" cy="207" r="14" />
+          </g>
+          <g fill="#81bac0">
+            <path d="M372 196l30-69 30 69z" />
+            <path d="M388 167l14-65 22 65z" />
+            <path d="M37 186l19-74 20 74z" />
+          </g>
+          <path
+            d="M40 93Q94 8 182 60T295 24"
+            fill="none"
+            stroke="#ffcf93"
+            stroke-dasharray="5 8"
+            stroke-width="3"
+          />
+          <g fill="#fff6dd">
+            <circle cx="40" cy="93" r="5" />
+            <circle cx="295" cy="24" r="5" />
+            <circle cx="454" cy="42" r="3" />
+            <circle cx="128" cy="95" r="3" />
+            <circle cx="245" cy="33" r="2" />
+            <circle cx="62" cy="30" r="3" />
+            <circle cx="391" cy="53" r="4" />
+          </g>
+        </svg>
+      </div>
+    </div>
+    <div id="community" hidden>
+      <button id="give" onclick="donate()">
+        <i data-lucide="package-plus"></i>Donation
+      </button>
+      <button id="newsite" onclick="onboard()">
+        <i data-lucide="house-plus"></i>Add shelter
+      </button>
+      <button onclick="impact()">
+        <i data-lucide="chart-column"></i>Impact
+      </button>
+      <button onclick="activity()">
+        <i data-lucide="bell"></i>Activity<em id="unread" hidden></em>
+      </button>
+      <button id="language" onclick="switchLanguage()">हिन्दी</button>
+    </div>
     <div id="rolebar" hidden>
       <label
         >Demo role
@@ -84,6 +183,10 @@
     <form id="form"></form>
   </dialog>
   <div id="toast" hidden></div>
+  <script src="qrcode.js"></script>
+  <script src="jsQR.js"></script>
+  <script src="community.js"></script>
+  <script src="language.js"></script>
   <script src="roads.js"></script>
   <script src="roles.js"></script>
   <script src="dispatch.js"></script>

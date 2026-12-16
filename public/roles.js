@@ -9,20 +9,25 @@ function switchRole(value) {
   go(role === "volunteer" ? 1 : 0);
 }
 function distance(i, j) {
-  return useRoads()
+  return useRoads([i, j])
     ? roads.distances[i][j] / 1000
     : map.distance(loc(i), loc(j)) / 1000;
 }
-function useRoads() {
+function useRoads(path = sites.map((_, i) => i)) {
   return (
     typeof roads !== "undefined" &&
-    sites.every(
-      (s, i) => roads.coords[i]?.[0] === s.y && roads.coords[i][1] === s.x,
+    path.every(
+      (i) =>
+        roads.coords[i]?.[0] === sites[i].y &&
+        roads.coords[i][1] === sites[i].x,
     )
   );
 }
 function travel(path) {
-  if (!useRoads()) return " km straight-line";
+  if (!useRoads(path))
+    return path.some((v, i) => i && useRoads([path[i - 1], v]))
+      ? " km · road and straight-line estimates"
+      : " km straight-line";
   return (
     " km by road · ~" +
     Math.ceil(
@@ -60,8 +65,8 @@ function roleView() {
   $("#launch").hidden = mode !== "coordinator";
   $("#source").innerHTML =
     "Demo data · " +
-    (useRoads()
-      ? 'Driving estimates via OSRM · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · No live traffic'
+    (typeof roads !== "undefined"
+      ? 'Driving estimates via OSRM · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · New locations use straight-line estimates · No live traffic'
       : "Straight-line distances") +
     " · Map lines are illustrative";
   if (mode === "coordinator") return;
@@ -134,7 +139,9 @@ function roleView() {
           (r.declined ? "On hold" : r.stage ? "In transit" : "Claimed") +
           "</small>" +
           (shelter && !r.declined
-            ? btn("Decline load", "decline(" + r.id + ")")
+            ? (r.stage === 1
+                ? btn("Verify receipt", "verify(" + r.id + ")")
+                : "") + btn("Decline load", "decline(" + r.id + ")")
             : "") +
           "</div>",
       )

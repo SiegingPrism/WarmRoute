@@ -25,9 +25,26 @@ export const seed = {
     { a: 1, b: 6, n: 36, user: "Neha Jain", stage: 2 },
   ],
 };
-export function change(
+function apply(
   s,
-  { op, a, b, n, user, id, v, urgent, legs, path, actor },
+  {
+    op,
+    a,
+    b,
+    n,
+    user,
+    id,
+    v,
+    urgent,
+    legs,
+    path,
+    actor,
+    name,
+    item,
+    x,
+    y,
+    code,
+  },
 ) {
   const r = s.runs[id],
     p = s.sites[a],
@@ -52,12 +69,48 @@ export function change(
           s.sites[actor.facility]?.type === Number(actor.role === "shelter"),
       );
       check(
-        (op === "edit" && a === actor.facility) ||
-          (op === "decline" &&
+        (["edit", "donate"].includes(op) && a === actor.facility) ||
+          (["decline", "receive"].includes(op) &&
             actor.role === "shelter" &&
             r?.b === actor.facility),
       );
     }
+  }
+  if (op === "donate") {
+    check(
+      p?.type === 0 &&
+        Number.isInteger(n) &&
+        n > 0 &&
+        p.n + n <= 9999 &&
+        v === p.v,
+    );
+    p.n += n;
+    p.v++;
+    return;
+  }
+  if (op === "register") {
+    check(
+      typeof name === "string" &&
+        /^[\p{L}\p{M}0-9 .'-]{2,55}$/u.test(name) &&
+        name === name.trim() &&
+        !s.sites.some((t) => t.name.toLowerCase() === name.toLowerCase()),
+    );
+    check(
+      Number.isFinite(x) &&
+        Number.isFinite(y) &&
+        x >= 28.4 &&
+        x <= 28.9 &&
+        y >= 76.8 &&
+        y <= 77.4,
+    );
+    check(
+      ["Jackets", "Blankets"].includes(item) &&
+        Number.isInteger(n) &&
+        n > 0 &&
+        n <= 9999,
+    );
+    s.sites.push({ name, x, y, n, type: 1, item, urgent: !!urgent, v: 0 });
+    return;
   }
   if (op === "batch") {
     check(Array.isArray(legs) && legs.length === 2 && legs[0].b !== legs[1].b);
@@ -73,7 +126,7 @@ export function change(
     const copy = structuredClone(s);
     const group = crypto.randomUUID();
     for (const { a, b, n } of legs) {
-      change(copy, { op: "claim", a, b, n, user });
+      apply(copy, { op: "claim", a, b, n, user });
       Object.assign(copy.runs.at(-1), { group, path });
     }
     Object.assign(s, copy);
@@ -92,7 +145,7 @@ export function change(
         p.n >= n &&
         q.n >= n &&
         typeof user === "string" &&
-        /^[\p{L} .'-]{1,40}$/u.test(user) &&
+        /^[\p{L}\p{M} .'-]{1,40}$/u.test(user) &&
         user.trim(),
     );
     p.n -= n;
@@ -102,7 +155,17 @@ export function change(
     s.runs.push({ a, b, n, user, stage: 0, key: crypto.randomUUID() });
   } else {
     check(r && r.stage < 2 && r.key === v);
-    if (op === "next") {
+    if (op === "receive") {
+      check(
+        r.stage === 1 &&
+          !r.declined &&
+          actor?.role === "shelter" &&
+          actor.facility === r.b &&
+          code === receipt(r),
+      );
+      r.stage = 2;
+      r.verified = true;
+    } else if (op === "next") {
       check(!r.declined);
       r.stage++;
     } else if (op === "decline") {
@@ -134,4 +197,30 @@ export function room(key) {
   if (!key) return "main";
   if (!/^[0-9a-f-]{36}$/.test(key)) throw Error("Invalid room");
   return key;
+}
+
+function receipt(r) {
+  return r.key.replaceAll("-", "").slice(0, 8).toUpperCase();
+}
+export function change(s, request) {
+  const { op, a, b, id, n, legs } = request;
+  const current = s.runs[id];
+  const before = current?.stage;
+  apply(s, request);
+  const event = {
+    uid: crypto.randomUUID(),
+    at: Date.now(),
+    op: op === "next" ? (before === 0 ? "pickup" : "delivery") : op,
+  };
+  if (op === "batch") {
+    event.n = legs[0].n + legs[1].n;
+    event.site = legs.map((l) => s.sites[l.b].name).join(" + ");
+  } else {
+    const site =
+      op === "register" ? s.sites.at(-1) : s.sites[current?.b ?? b ?? a];
+    event.n = current?.n ?? n;
+    event.site = site.name;
+    event.item = site.item;
+  }
+  s.events = [event, ...(s.events || [])].slice(0, 100);
 }

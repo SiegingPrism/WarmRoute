@@ -587,3 +587,171 @@ body[data-mode="volunteer"] nav button:last-child {
 #source a {
   color: inherit;
 }
+body {
+  background: #f6f6f2;
+}
+#home,
+summary {
+  cursor: pointer;
+}
+#welcome {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  align-items: center;
+  background: linear-gradient(110deg, #102b3f, #204557);
+  border-radius: 24px;
+  color: white;
+  overflow: hidden;
+  margin-bottom: 22px;
+}
+#welcome > div:first-child {
+  padding: 32px 0 32px clamp(22px, 4vw, 60px);
+}
+#welcome h1 {
+  font-size: clamp(36px, 4.2vw, 62px);
+  letter-spacing: -0.05em;
+  line-height: 1.08;
+}
+.kicker {
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: #ffc490;
+  margin-bottom: 15px;
+}
+#welcome p {
+  font-size: 16px;
+  color: #d4e2e7;
+  max-width: 430px;
+  margin: 4px 0 14px;
+}
+#welcome button {
+  color: white;
+}
+#welcome button:hover {
+  background: #be4614;
+}
+#art {
+  align-self: end;
+}
+#art svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#community {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  float: right;
+  margin-bottom: 16px;
+}
+#rolebar + .row {
+  clear: both;
+}
+#community button,
+.directions,
+summary {
+  font-weight: 650;
+}
+#community button {
+  background: white;
+  border: 1px solid #e3e5e8;
+  color: #234459;
+}
+#community button:hover {
+  background: #ffefe7;
+  color: #a83b0b;
+}
+#unread {
+  width: 8px;
+  height: 8px;
+  background: #ec5317;
+  border-radius: 50%;
+}
+.coords {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.coords label {
+  min-width: 0;
+}
+.event {
+  border-bottom: 1px solid #edf0f3;
+  padding-top: 10px;
+}
+.event p {
+  font-size: 12px;
+}
+.totals,
+details {
+  background: #e9f3f5;
+  border-radius: 12px;
+  padding: 16px;
+  margin: 10px 0;
+}
+.totals b {
+  font-size: 22px;
+}
+progress {
+  accent-color: #e95b26;
+  width: 100%;
+}
+#qr {
+  text-align: center;
+}
+#qr svg {
+  width: 185px;
+  height: 185px;
+  display: block;
+  margin: 12px auto;
+  background: white;
+}
+#qr b {
+  letter-spacing: 4px;
+  font-size: 20px;
+}
+#error {
+  color: #b13724;
+}
+.line:has(button + button) {
+  grid-template-columns: 2fr 1fr 1fr 1fr auto auto;
+}
+html[lang="hi"] * {
+  letter-spacing: normal !important;
+}
+@media (max-width: 1060px) {
+  #community {
+    float: none;
+  }
+  .line:has(button + button) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 800px) {
+  #welcome {
+    grid-template-columns: 1fr;
+  }
+  #welcome > div:first-child {
+    padding: 24px 20px 0;
+  }
+  #art {
+    width: 74%;
+    justify-self: end;
+  }
+  #welcome .flex {
+    flex-wrap: wrap;
+  }
+  #welcome button,
+  #community button {
+    font-size: 12px;
+    padding: 8px;
+  }
+  #community svg {
+    width: 15px;
+  }
+  #community button {
+    gap: 5px;
+  }
+}

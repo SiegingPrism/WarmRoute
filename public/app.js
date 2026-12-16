@@ -192,11 +192,15 @@ function render() {
       (urgent ? "<small class=urgent>Urgent</small>" : "") +
       "<span>" +
       d.toFixed(1) +
-      " km</span></div><div class=flex><div class=path><div>" +
+      " km" +
+      (useRoads([a, b]) ? "" : " direct") +
+      "</span></div><div class=flex><div class=path><div>" +
       sites[a].name +
       "</div><div>" +
       sites[b].name +
-      (!demo && weather ? " · " + weather.lows[b] + "°C" : "") +
+      (!demo && weather?.lows[b] != null
+        ? " · " + weather.lows[b] + "°C"
+        : "") +
       "</div></div><button>Claim " +
       icon("arrow-up-right") +
       "</button></div></div>",
@@ -233,7 +237,9 @@ function render() {
         '">' +
         (r.declined
           ? "Redirect needed"
-          : ["Claimed", "In transit", "Delivered"][r.stage]) +
+          : r.verified
+            ? "Receipt confirmed"
+            : ["Claimed", "In transit", "Delivered"][r.stage]) +
         "</small>" +
         (r.stage < 2 ? btn("Manage", "manage(" + r.i + ")") : "") +
         "</div>",
@@ -275,6 +281,7 @@ function render() {
   dispatchBar();
   if (demo) showDemo();
   roleView();
+  community();
   if (!page && !$("#grid").hidden) {
     map.invalidateSize();
     draw();
@@ -302,7 +309,8 @@ function profile() {
     "Switch volunteer",
     () => {
       const name = $("#person").value.trim();
-      if (!/^[\p{L} .'-]+$/u.test(name)) return $("#person").reportValidity();
+      if (!/^[\p{L}\p{M} .'-]+$/u.test(name))
+        return $("#person").reportValidity();
       user = sessionStorage.name = name;
       box.close();
       render();
@@ -311,7 +319,7 @@ function profile() {
   $("#person").value = user;
   $("#person").oninput = (e) =>
     e.target.setCustomValidity(
-      /^[\p{L} .'-]+$/u.test(e.target.value.trim())
+      /^[\p{L}\p{M} .'-]+$/u.test(e.target.value.trim())
         ? ""
         : "Enter a name using letters.",
     );
@@ -357,7 +365,7 @@ function edit(a) {
         a,
         v: s.v,
         n: +$("#num").value,
-        urgent: $("#priority")?.value === "Urgent",
+        urgent: $("#priority")?.selectedIndex === 1,
       }),
   );
 }
@@ -370,7 +378,9 @@ function claim(i) {
       sites[a].name +
       " → " +
       sites[b].name +
-      (!demo && weather ? " · " + weather.lows[b] + "°C" : "") +
+      (!demo && weather?.lows[b] != null
+        ? " · " + weather.lows[b] + "°C"
+        : "") +
       "</p><b>" +
       distance(a, b).toFixed(1) +
       travel([a, b]) +
@@ -408,6 +418,7 @@ function manage(id) {
       " → " +
       sites[r.b].name +
       "</p>" +
+      (r.stage === 1 && !r.declined ? handoff(r) : "") +
       (!r.declined ? directions(r.stage ? [r.b] : [r.a, r.b]) : "") +
       (!canRedirect
         ? ""
@@ -468,6 +479,10 @@ async function send(body, target) {
     if (!res.ok && res.status !== 409) throw Error("Server error");
     const data = JSON.parse(raw);
     $("#live").textContent = "Live";
+    if (body?.op === "receive" && !res.ok && $("#error")) {
+      $("#error").textContent = "Invalid or expired code. Check the delivery.";
+      return;
+    }
     if (body) {
       box.close();
       notify(
@@ -478,9 +493,18 @@ async function send(body, target) {
       if (res.ok && target) page = target;
     }
     if (last !== raw || body) {
+      const added = sites.length < data.sites.length;
+      if (
+        !body &&
+        last &&
+        data.events?.[0] &&
+        data.events[0].uid !== events[0]?.uid
+      )
+        notify(actions[data.events[0].op] + " · " + data.events[0].site);
+      events = data.events || [];
       sites = data.sites;
       runs = data.runs;
-      if (!last)
+      if (!last || added)
         map.fitBounds(
           sites.map((s, i) => loc(i)),
           { padding: [36, 36] },
