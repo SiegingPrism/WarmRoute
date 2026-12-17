@@ -1,3 +1,22 @@
+export const ITEM_WEIGHTS = {
+  Blankets: 1.5,
+  Jackets: 1.0,
+  "Thermal Mats": 2.0,
+  "Meal Packs": 0.5,
+};
+
+export function itemWeight(item) {
+  return ITEM_WEIGHTS[item] || 1;
+}
+
+const SHELTER_META = {
+  4: { beds: 50, occupied: 46, pin: "4821" },
+  5: { beds: 40, occupied: 38, pin: "1904" },
+  6: { beds: 60, occupied: 34, pin: "7352" },
+  7: { beds: 45, occupied: 28, pin: "6148" },
+  8: { beds: 35, occupied: 22, pin: "9035" },
+};
+
 export const seed = {
   sites: [
     ["Karol Bagh Hub", 28.651, 77.19, 64, 0],
@@ -18,14 +37,48 @@ export const seed = {
     urgent,
     item: [1, 2, 5, 6].includes(i) ? "Jackets" : "Blankets",
     v: 0,
+    ...(type ? { ...SHELTER_META[i], cooldownUntil: 0, refusalReason: "" } : {}),
   })),
   runs: [
-    { key: "one", a: 3, b: 7, n: 12, user: "Riya Shah", stage: 1 },
-    { key: "two", a: 0, b: 8, n: 10, user: "Kabir Rao", stage: 0 },
-    { a: 1, b: 6, n: 36, user: "Neha Jain", stage: 2 },
+    { key: "one", a: 3, b: 7, n: 12, user: "Riya Shah", stage: 1, claimedAt: 0 },
+    { key: "two", a: 0, b: 8, n: 10, user: "Kabir Rao", stage: 0, claimedAt: 0 },
+    { a: 1, b: 6, n: 36, user: "Neha Jain", stage: 2, claimedAt: 0 },
   ],
+  events: [],
+  shifts: {},
+  settings: { staleMinutes: 30, requirePin: false },
 };
-export function change(s, { op, a, b, n, user, id, v, urgent, legs, path }) {
+
+function logEvent(s, now, op, text) {
+  if (!Array.isArray(s.events)) s.events = [];
+  s.events.unshift({ at: now, op, text });
+  if (s.events.length > 40) s.events.length = 40;
+}
+
+export function change(
+  s,
+  {
+    op,
+    a,
+    b,
+    n,
+    user,
+    id,
+    v,
+    urgent,
+    legs,
+    path,
+    reason,
+    pin,
+    note,
+    occupied,
+    staleMinutes,
+    requirePin,
+    status,
+    now = Date.now(),
+    _quiet = false,
+  },
+) {
   const r = s.runs[id],
     p = s.sites[a],
     q = s.sites[b];
@@ -33,11 +86,21 @@ export function change(s, { op, a, b, n, user, id, v, urgent, legs, path }) {
     if (!ok) throw Error("Availability changed. Review the latest quantities.");
   }
   check([a, b, id].every((i) => i === undefined || Number.isSafeInteger(i)));
-  if (op === "batch") {
-    check(Array.isArray(legs) && legs.length === 2 && legs[0].b !== legs[1].b);
+
+  if (op === "batch" || op === "split") {
+    const isBatch = op === "batch";
+    check(
+      Array.isArray(legs) &&
+        legs.length >= 2 &&
+        legs.length <= 4 &&
+        (isBatch
+          ? legs.length === 2 && legs[0].b !== legs[1].b
+          : legs.every((l) => l.b === legs[0].b) &&
+            new Set(legs.map((l) => l.a)).size === legs.length),
+    );
     check(
       Array.isArray(path) &&
-        path.length <= 4 &&
+        path.length <= 5 &&
         new Set(path).size === path.length &&
         path.every((i) => legs.some((l) => l.a === i || l.b === i)) &&
         legs.every(
@@ -46,21 +109,162 @@ export function change(s, { op, a, b, n, user, id, v, urgent, legs, path }) {
     );
     const copy = structuredClone(s);
     const group = crypto.randomUUID();
-    for (const { a, b, n } of legs) {
-      change(copy, { op: "claim", a, b, n, user });
+    for (const leg of legs) {
+      change(copy, {
+        op: "claim",
+        a: leg.a,
+        b: leg.b,
+        n: leg.n,
+        user,
+        now,
+        _quiet: true,
+      });
       Object.assign(copy.runs.at(-1), { group, path });
+    }
+    if (!_quiet) {
+      const total = legs.reduce((sum, l) => sum + l.n, 0);
+      const dests = [...new Set(legs.map((l) => copy.sites[l.b].name))].join(
+        " & ",
+      );
+      logEvent(
+        copy,
+        now,
+        op,
+        `${user} reserved ${total} ${copy.sites[legs[0].a].item} (${isBatch ? "2-stop" : "multi-hub"} → ${dests})`,
+      );
     }
     Object.assign(s, copy);
     return;
   }
+
+  if (op === "settings") {
+    if (!s.settings) s.settings = { staleMinutes: 30, requirePin: false };
+    if (staleMinutes !== undefined) {
+      check(
+        Number.isInteger(staleMinutes) &&
+          staleMinutes >= 5 &&
+          staleMinutes <= 240,
+      );
+      s.settings.staleMinutes = staleMinutes;
+    }
+    if (requirePin !== undefined) s.settings.requirePin = !!requirePin;
+    if (!_quiet)
+      logEvent(
+        s,
+        now,
+        "settings",
+        `Settings updated (stale: ${s.settings.staleMinutes}m, PIN ${s.settings.requirePin ? "required" : "optional"})`,
+      );
+    return;
+  }
+
+  if (op === "shift") {
+    check(
+      typeof user === "string" &&
+        /^[\p{L} .'-]{1,40}$/u.test(user) &&
+        ["Available", "On route", "Off shift"].includes(status),
+    );
+    if (!s.shifts) s.shifts = {};
+    s.shifts[user] = status;
+    if (!_quiet) logEvent(s, now, "shift", `${user} is now ${status}`);
+    return;
+  }
+
+  if (op === "transfer") {
+    check(
+      p?.type === 0 &&
+        q?.type === 0 &&
+        a !== b &&
+        p.item === q.item &&
+        Number.isInteger(n) &&
+        n > 0 &&
+        p.n >= n &&
+        typeof user === "string" &&
+        /^[\p{L} .'-]{1,40}$/u.test(user) &&
+        user.trim(),
+    );
+    p.n -= n;
+    p.v++;
+    s.runs.push({
+      a,
+      b,
+      n,
+      user,
+      stage: 0,
+      transfer: true,
+      claimedAt: now,
+      key: crypto.randomUUID(),
+    });
+    if (!_quiet)
+      logEvent(
+        s,
+        now,
+        "transfer",
+        `${user} started hub transfer: ${n} ${p.item} (${p.name} → ${q.name})`,
+      );
+    return;
+  }
+
+  if (op === "sweep") {
+    const ttlMs = ((s.settings && s.settings.staleMinutes) || 30) * 60000;
+    let released = 0;
+    for (let i = s.runs.length - 1; i >= 0; i--) {
+      const run = s.runs[i];
+      if (run.stage === 0 && run.claimedAt && now - run.claimedAt >= ttlMs) {
+        for (const idx of run.declined || run.transfer ? [run.a] : [run.a, run.b]) {
+          s.sites[idx].n += run.n;
+          s.sites[idx].v++;
+        }
+        s.runs.splice(i, 1);
+        released++;
+      }
+    }
+    check(released > 0);
+    if (!_quiet)
+      logEvent(
+        s,
+        now,
+        "sweep",
+        `Auto-released ${released} stale reservation${released > 1 ? "s" : ""}`,
+      );
+    return;
+  }
+
+  if (op === "clearCooldown") {
+    check(p?.type === 1);
+    p.cooldownUntil = 0;
+    p.refusalReason = "";
+    p.v++;
+    if (!_quiet)
+      logEvent(s, now, "clearCooldown", `Cleared cooldown for ${p.name}`);
+    return;
+  }
+
   if (op === "edit") {
     check(p && p.v === v && Number.isInteger(n) && n >= 0 && n <= 9999);
-    Object.assign(p, { n, urgent: !!urgent, v: v + 1 });
+    const patch = { n, urgent: !!urgent, v: v + 1 };
+    if (p.type && occupied !== undefined) {
+      check(
+        Number.isInteger(occupied) &&
+          occupied >= 0 &&
+          occupied <= (p.beds || 100),
+      );
+      patch.occupied = occupied;
+    }
+    Object.assign(p, patch);
+    if (!_quiet)
+      logEvent(
+        s,
+        now,
+        "edit",
+        `${p.name} updated to ${n} ${p.item}${p.urgent ? " (Urgent)" : ""}`,
+      );
   } else if (op === "claim") {
     check(
       p?.type === 0 &&
         q?.type === 1 &&
         p.item === q.item &&
+        !(q.cooldownUntil > now) &&
         Number.isInteger(n) &&
         n > 0 &&
         p.n >= n &&
@@ -73,19 +277,75 @@ export function change(s, { op, a, b, n, user, id, v, urgent, legs, path }) {
     q.n -= n;
     p.v++;
     q.v++;
-    s.runs.push({ a, b, n, user, stage: 0, key: crypto.randomUUID() });
+    s.runs.push({
+      a,
+      b,
+      n,
+      user,
+      stage: 0,
+      claimedAt: now,
+      key: crypto.randomUUID(),
+    });
+    if (!_quiet)
+      logEvent(
+        s,
+        now,
+        "claim",
+        `${user} claimed ${n} ${p.item} (${p.name} → ${q.name})`,
+      );
   } else {
     check(r && r.stage < 2 && r.key === v);
     if (op === "next") {
       check(!r.declined);
+      if (r.stage === 1) {
+        const target = s.sites[r.b];
+        if (r.transfer) {
+          target.n += r.n;
+          target.v++;
+        } else {
+          const cleanPin = typeof pin === "string" ? pin.trim() : "";
+          if (s.settings?.requirePin) check(cleanPin === target.pin);
+          if (cleanPin && cleanPin === target.pin) r.verified = true;
+        }
+        if (typeof note === "string" && note.trim()) {
+          check(note.trim().length <= 120);
+          r.note = note.trim();
+        }
+        r.deliveredAt = now;
+      }
       r.stage++;
+      if (!_quiet)
+        logEvent(
+          s,
+          now,
+          "next",
+          `${r.user} ${r.stage === 1 ? "picked up" : "delivered"} ${r.n} ${s.sites[r.a].item} (${r.stage === 1 ? s.sites[r.a].name : s.sites[r.b].name})${r.verified ? " [PIN verified]" : ""}`,
+        );
     } else if (op === "decline") {
-      check(!r.declined);
+      check(!r.declined && !r.transfer);
+      const cleanReason =
+        typeof reason === "string" && reason.trim()
+          ? reason.trim().slice(0, 60)
+          : "Declined at shelter";
       r.declined = true;
+      r.reason = cleanReason;
+      const target = s.sites[r.b];
+      target.cooldownUntil = now + 30 * 60000;
+      target.refusalReason = cleanReason;
+      target.v++;
+      if (!_quiet)
+        logEvent(
+          s,
+          now,
+          "decline",
+          `${target.name} declined ${r.n} ${s.sites[r.a].item} (${cleanReason})`,
+        );
     } else if (op === "redirect") {
       check(
-        q?.type === 1 &&
+        !r.transfer &&
+          q?.type === 1 &&
           q.item === s.sites[r.a].item &&
+          !(q.cooldownUntil > now) &&
           b !== r.b &&
           q.n >= r.n,
       );
@@ -94,16 +354,32 @@ export function change(s, { op, a, b, n, user, id, v, urgent, legs, path }) {
       r.previous = r.b;
       r.b = b;
       r.declined = false;
+      delete r.reason;
+      if (!_quiet)
+        logEvent(
+          s,
+          now,
+          "redirect",
+          `${r.user} redirected ${r.n} ${s.sites[r.a].item} → ${q.name}`,
+        );
     } else if (op === "cancel" && r.stage === 0) {
-      for (const i of r.declined ? [r.a] : [r.a, r.b]) {
+      for (const i of r.declined || r.transfer ? [r.a] : [r.a, r.b]) {
         s.sites[i].n += r.n;
         s.sites[i].v++;
       }
+      if (!_quiet)
+        logEvent(
+          s,
+          now,
+          "cancel",
+          `${r.user} released ${r.n} ${s.sites[r.a].item} (${s.sites[r.a].name})`,
+        );
       s.runs.splice(id, 1);
     } else check(false);
     r.key = crypto.randomUUID();
   }
 }
+
 export function room(key) {
   if (!key) return "main";
   if (!/^[0-9a-f-]{36}$/.test(key)) throw Error("Invalid room");

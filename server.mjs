@@ -96,6 +96,7 @@ createServer(async (req, res) => {
         css: "text/css",
         html: "text/html",
         woff2: "font/woff2",
+        webmanifest: "application/manifest+json",
       }[f.split(".").pop()] || "application/octet-stream",
     );
     res.end(readFileSync("public/" + f));

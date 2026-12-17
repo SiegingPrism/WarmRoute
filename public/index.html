@@ -3,6 +3,9 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1"
+  /><meta name="theme-color" content="#ed591e" /><link
+    rel="manifest"
+    href="manifest.webmanifest"
   /><link rel="icon" href="data:," /><title>WarmRoute · Delhi</title>
   <link rel="stylesheet" href="leaflet.css" /><link
     rel="stylesheet"
@@ -27,7 +30,11 @@
         <span id="subtitle"></span>
       </div>
       <div class="actions">
-        <button id="launch" onclick="startDemo()">
+        <button id="share" onclick="shareRoom()">
+          <i data-lucide="share-2"></i> Share room</button
+        ><button id="rush" onclick="simulateRush()">
+          <i data-lucide="zap"></i> Simulate rush</button
+        ><button id="launch" onclick="startDemo()">
           <i data-lucide="play"></i> Run demo</button
         ><button class="primary" id="update" onclick="edit(0)">
           <i data-lucide="plus"></i> Update supplies

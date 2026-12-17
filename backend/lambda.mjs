@@ -81,13 +81,15 @@ export async function handler(event) {
     );
   }
   const f = path === "/" ? "index.html" : path.slice(1);
-  if (!/^[\w.-]+\.(js|css|html|woff2)$/.test(f)) return { statusCode: 404 };
+  if (!/^[\w.-]+\.(js|css|html|woff2|webmanifest)$/.test(f))
+    return { statusCode: 404 };
   try {
     const type = {
       js: "text/javascript",
       html: "text/html",
       css: "text/css",
       woff2: "font/woff2",
+      webmanifest: "application/manifest+json",
     }[f.split(".").pop()];
     return {
       statusCode: 200,

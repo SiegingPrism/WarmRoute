@@ -155,3 +155,64 @@ async function advance() {
     saving = false;
   }
 }
+
+async function simulateRush() {
+  if (saving || demo) return;
+  saving = true;
+  try {
+    activeRoom = crypto.randomUUID();
+    history.replaceState(null, "", "?room=" + activeRoom);
+    last = "";
+    localEvents = [];
+    const post = async (body) => {
+      const res = await fetch("/api", {
+        method: "POST",
+        headers: { "x-demo": activeRoom, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      return { code: res.status, state: await res.json() };
+    };
+    const batch = await Promise.all([
+      post({ op: "claim", a: 0, b: 4, n: 24, user: "Asha" }),
+      post({ op: "claim", a: 0, b: 4, n: 24, user: "Dev" }),
+      post({ op: "claim", a: 0, b: 4, n: 24, user: "Meera" }),
+      post({ op: "claim", a: 1, b: 5, n: 20, user: "Rohan" }),
+      post({ op: "claim", a: 1, b: 5, n: 20, user: "Zoya" }),
+    ]);
+    batch.forEach((r, idx) => {
+      if (r.code === 409) {
+        const who = ["Asha", "Dev", "Meera", "Rohan", "Zoya"][idx];
+        addLocalEvent("409", who + " hit a 409 conflict during rush");
+      }
+    });
+    const latest = batch.find((r) => r.code === 200)?.state;
+    if (latest) {
+      const runIdx = latest.runs.findIndex((r) => r.b === 4 && r.stage === 0);
+      if (runIdx >= 0) {
+        const p1 = await post({ op: "next", id: runIdx, v: latest.runs[runIdx].key });
+        if (p1.code === 200) {
+          const d1 = await post({
+            op: "decline",
+            id: runIdx,
+            v: p1.state.runs[runIdx].key,
+            reason: "Closed / full",
+          });
+          if (d1.code === 200) {
+            await post({
+              op: "redirect",
+              id: runIdx,
+              v: d1.state.runs[runIdx].key,
+              b: 7,
+            });
+          }
+        }
+      }
+    }
+    notify("5-volunteer rush simulated in shared room!");
+  } catch {
+    notify("Rush simulation failed.");
+  } finally {
+    saving = false;
+    send();
+  }
+}
