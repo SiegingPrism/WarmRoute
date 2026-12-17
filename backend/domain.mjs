@@ -10,11 +10,11 @@ export function itemWeight(item) {
 }
 
 const SHELTER_META = {
-  4: { beds: 50, occupied: 46, pin: "4821" },
-  5: { beds: 40, occupied: 38, pin: "1904" },
-  6: { beds: 60, occupied: 34, pin: "7352" },
-  7: { beds: 45, occupied: 28, pin: "6148" },
-  8: { beds: 35, occupied: 22, pin: "9035" },
+  4: { beds: 50, occupied: 46, pin: "4821", elderly: 23, lastDeliveryHours: 36, accessScore: 9 },
+  5: { beds: 40, occupied: 38, pin: "1904", elderly: 18, lastDeliveryHours: 28, accessScore: 8 },
+  6: { beds: 60, occupied: 34, pin: "7352", elderly: 12, lastDeliveryHours: 14, accessScore: 7 },
+  7: { beds: 45, occupied: 28, pin: "6148", elderly: 15, lastDeliveryHours: 18, accessScore: 9 },
+  8: { beds: 35, occupied: 22, pin: "9035", elderly: 9, lastDeliveryHours: 10, accessScore: 8 },
 };
 
 export const seed = {
@@ -40,13 +40,13 @@ export const seed = {
     ...(type ? { ...SHELTER_META[i], cooldownUntil: 0, refusalReason: "" } : {}),
   })),
   runs: [
-    { key: "one", a: 3, b: 7, n: 12, user: "Riya Shah", stage: 1, claimedAt: 0 },
-    { key: "two", a: 0, b: 8, n: 10, user: "Kabir Rao", stage: 0, claimedAt: 0 },
-    { a: 1, b: 6, n: 36, user: "Neha Jain", stage: 2, claimedAt: 0 },
+    { key: "one", trackingId: "WR-1001", a: 3, b: 7, n: 12, user: "Riya Shah", stage: 1, claimedAt: 0, history: [{ at: 0, label: "Claimed at Mandi House Centre" }, { at: 0, label: "Picked up for Daryaganj Shelter" }] },
+    { key: "two", trackingId: "WR-1002", a: 0, b: 8, n: 10, user: "Kabir Rao", stage: 0, claimedAt: 0, history: [{ at: 0, label: "Claimed at Karol Bagh Hub" }] },
+    { trackingId: "WR-1003", a: 1, b: 6, n: 36, user: "Neha Jain", stage: 2, claimedAt: 0, deliveredQty: 36, recipient: "Shelter Warden", history: [{ at: 0, label: "Claimed at Civil Lines Centre" }, { at: 0, label: "Picked up" }, { at: 0, label: "Delivered to Rajendra Place Shelter" }] },
   ],
   events: [],
   shifts: {},
-  settings: { staleMinutes: 30, requirePin: false },
+  settings: { staleMinutes: 30, requirePin: false, coldWave: false },
 };
 
 function logEvent(s, now, op, text) {
@@ -71,9 +71,12 @@ export function change(
     reason,
     pin,
     note,
+    damaged,
+    recipient,
     occupied,
     staleMinutes,
     requirePin,
+    coldWave,
     status,
     now = Date.now(),
     _quiet = false,
@@ -138,7 +141,8 @@ export function change(
   }
 
   if (op === "settings") {
-    if (!s.settings) s.settings = { staleMinutes: 30, requirePin: false };
+    if (!s.settings)
+      s.settings = { staleMinutes: 30, requirePin: false, coldWave: false };
     if (staleMinutes !== undefined) {
       check(
         Number.isInteger(staleMinutes) &&
@@ -148,12 +152,13 @@ export function change(
       s.settings.staleMinutes = staleMinutes;
     }
     if (requirePin !== undefined) s.settings.requirePin = !!requirePin;
+    if (coldWave !== undefined) s.settings.coldWave = !!coldWave;
     if (!_quiet)
       logEvent(
         s,
         now,
         "settings",
-        `Settings updated (stale: ${s.settings.staleMinutes}m, PIN ${s.settings.requirePin ? "required" : "optional"})`,
+        `Cold Wave ${s.settings.coldWave ? "ON" : "OFF"} · stale ${s.settings.staleMinutes}m · PIN ${s.settings.requirePin ? "required" : "optional"}`,
       );
     return;
   }
@@ -186,6 +191,7 @@ export function change(
     p.n -= n;
     p.v++;
     s.runs.push({
+      trackingId: "WR-" + (1001 + s.runs.length),
       a,
       b,
       n,
@@ -193,6 +199,7 @@ export function change(
       stage: 0,
       transfer: true,
       claimedAt: now,
+      history: [{ at: now, label: `Transfer claimed (${p.name} → ${q.name})` }],
       key: crypto.randomUUID(),
     });
     if (!_quiet)
@@ -278,12 +285,14 @@ export function change(
     p.v++;
     q.v++;
     s.runs.push({
+      trackingId: "WR-" + (1001 + s.runs.length),
       a,
       b,
       n,
       user,
       stage: 0,
       claimedAt: now,
+      history: [{ at: now, label: `Claimed ${n} ${p.item} at ${p.name}` }],
       key: crypto.randomUUID(),
     });
     if (!_quiet)
@@ -297,21 +306,37 @@ export function change(
     check(r && r.stage < 2 && r.key === v);
     if (op === "next") {
       check(!r.declined);
+      if (!Array.isArray(r.history)) r.history = [];
       if (r.stage === 1) {
         const target = s.sites[r.b];
+        const dmg = damaged !== undefined ? Number(damaged) : 0;
+        check(Number.isInteger(dmg) && dmg >= 0 && dmg <= r.n);
+        if (dmg > 0) r.damaged = dmg;
+        r.deliveredQty = r.n - dmg;
+        if (typeof recipient === "string" && recipient.trim()) {
+          check(recipient.trim().length <= 40);
+          r.recipient = recipient.trim();
+        }
         if (r.transfer) {
-          target.n += r.n;
+          target.n += r.deliveredQty;
           target.v++;
         } else {
           const cleanPin = typeof pin === "string" ? pin.trim() : "";
           if (s.settings?.requirePin) check(cleanPin === target.pin);
           if (cleanPin && cleanPin === target.pin) r.verified = true;
+          target.lastDeliveryHours = 0;
         }
         if (typeof note === "string" && note.trim()) {
           check(note.trim().length <= 120);
           r.note = note.trim();
         }
         r.deliveredAt = now;
+        r.history.push({
+          at: now,
+          label: `Delivered ${r.deliveredQty}/${r.n} to ${target.name}${r.verified ? " (PIN verified)" : ""}`,
+        });
+      } else {
+        r.history.push({ at: now, label: `Picked up at ${s.sites[r.a].name}` });
       }
       r.stage++;
       if (!_quiet)
@@ -333,6 +358,8 @@ export function change(
       target.cooldownUntil = now + 30 * 60000;
       target.refusalReason = cleanReason;
       target.v++;
+      if (!Array.isArray(r.history)) r.history = [];
+      r.history.push({ at: now, label: `Declined at ${target.name} (${cleanReason})` });
       if (!_quiet)
         logEvent(
           s,
@@ -355,6 +382,8 @@ export function change(
       r.b = b;
       r.declined = false;
       delete r.reason;
+      if (!Array.isArray(r.history)) r.history = [];
+      r.history.push({ at: now, label: `Redirected to ${q.name}` });
       if (!_quiet)
         logEvent(
           s,

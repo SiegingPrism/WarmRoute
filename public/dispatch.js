@@ -9,6 +9,65 @@ const ITEM_WEIGHTS = {
 function itemWeight(item) {
   return ITEM_WEIGHTS[item] || 1;
 }
+function etaMinutes(km) {
+  return Math.max(4, Math.round((km / 22) * 60));
+}
+function scoreShelter(site, idx, weatherObj = weather, coldWave = false) {
+  const temp =
+    weatherObj && weatherObj.lows && weatherObj.lows[idx] !== undefined
+      ? weatherObj.lows[idx]
+      : null;
+  const tempScore =
+    temp !== null
+      ? Math.max(0, Math.min(30, Math.round(((16 - temp) / 12) * 30)))
+      : site.urgent
+        ? 18
+        : 9;
+  const demandScore = Math.min(
+    25,
+    Math.round((site.n / 60) * 25) + (site.urgent ? 5 : 0),
+  );
+  const vulnScore = Math.min(
+    20,
+    Math.round(((site.elderly || 10) / 25) * 20),
+  );
+  const timeScore = Math.min(
+    15,
+    Math.round(((site.lastDeliveryHours ?? 12) / 36) * 15),
+  );
+  const accessScore = Math.min(
+    10,
+    Math.round(((site.accessScore ?? 8) / 10) * 10),
+  );
+  let total = tempScore + demandScore + vulnScore + timeScore + accessScore;
+  if (coldWave && ((temp !== null && temp <= 8) || site.urgent)) {
+    total = Math.min(100, total + 10);
+  }
+  const label =
+    total >= 75
+      ? "Critical priority"
+      : total >= 50
+        ? "High priority"
+        : "Standard priority";
+  const reasonParts = [
+    temp !== null ? "Forecast low " + temp + "°C" : "Forecast pending",
+    site.n + " " + site.item.toLowerCase() + " needed",
+    (site.elderly || 10) + " vulnerable residents",
+    (site.lastDeliveryHours ?? 12) + "h since last delivery",
+  ];
+  return {
+    total,
+    label,
+    factors: {
+      temp: tempScore,
+      demand: demandScore,
+      vulnerable: vulnScore,
+      recency: timeScore,
+      access: accessScore,
+    },
+    explanation: reasonParts.join(" · "),
+  };
+}
 function cold(id) {
   return weather && weather.lows[id] <= 10 ? 11 - weather.lows[id] : 0;
 }
@@ -236,7 +295,9 @@ function planner() {
         totalKg.toFixed(1) +
         " kg) · " +
         route.km.toFixed(1) +
-        " km straight-line</b><ol>" +
+        " km (~" +
+        etaMinutes(route.km) +
+        " min ETA)</b><ol>" +
         route.path
           .map(
             (i) =>
@@ -322,7 +383,9 @@ function splitPlanner(defaultB) {
         totalKg.toFixed(1) +
         " kg) · " +
         route.km.toFixed(1) +
-        " km</b><ol>" +
+        " km (~" +
+        etaMinutes(route.km) +
+        " min ETA)</b><ol>" +
         route.legs
           .map(
             (l) =>
@@ -465,4 +528,133 @@ function showRoutes() {
         "</p></article>",
     );
   }
+}
+
+function openCopilot() {
+  let pendingAction = null;
+  modal(
+    "WarmRoute Copilot",
+    "<p>Ask about live inventory, shelter priorities, motorcycle routing, or 4°C scenarios.</p>" +
+      '<div class="presets">' +
+      [
+        "Which shelters need blankets most urgently tonight?",
+        "Can we fulfil all requests with current inventory?",
+        "Plan deliveries for 3 motorcycles",
+        "Generate tonight's operations summary",
+        "अगर तापमान 4°C तक गिर जाए तो क्या होगा?",
+      ]
+        .map(
+          (q) =>
+            '<button type=button class="cp-q" data-q="' +
+            q.replace(/"/g, "&quot;") +
+            '">' +
+            q +
+            "</button>",
+        )
+        .join("") +
+      "</div>" +
+      '<input id=cp-in placeholder="Ask WarmRoute Copilot...">' +
+      '<div id=cp-out class="copilot-log"></div>' +
+      '<div id=cp-confirm hidden><button type=button id=cp-exec class="primary"></button></div>',
+    "Ask Copilot",
+    () => ask($("#cp-in").value),
+  );
+  function ask(q) {
+    const text = (q || "").trim();
+    if (!text) return;
+    $("#cp-in").value = text;
+    pendingAction = null;
+    $("#cp-confirm").hidden = true;
+    const low = text.toLowerCase();
+    const shelters = sites
+      .map((s, i) => ({
+        s,
+        i,
+        pr: s.type ? scoreShelter(s, i, weather, settings?.coldWave) : null,
+      }))
+      .filter((x) => x.s.type && x.s.n > 0)
+      .sort((a, b) => b.pr.total - a.pr.total);
+    let reply = "";
+    if (low.includes("4°c") || low.includes("तापमान")) {
+      const simW = {
+        lows: Object.fromEntries(sites.map((_, i) => [i, 4])),
+      };
+      const simTop = sites
+        .map((s, i) => ({ s, pr: s.type ? scoreShelter(s, i, simW, true) : null }))
+        .filter((x) => x.s.type && x.s.n > 0)
+        .sort((a, b) => b.pr.total - a.pr.total)
+        .slice(0, 3);
+      reply =
+        "यदि तापमान 4°C तक गिरता है (Cold Wave Mode सक्रिय होने पर), तो शीर्ष प्राथमिकता वाले आश्रय होंगे:\n" +
+        simTop
+          .map((x) => `• ${x.s.name}: ${x.pr.total}/100 (${x.s.n} ${x.s.item})`)
+          .join("\n") +
+        "\n\nConfirm below to activate Cold Wave Mode now.";
+      pendingAction = {
+        label: "Confirm: Activate Cold Wave Mode",
+        run: () => send({ op: "settings", coldWave: true }),
+      };
+    } else if (low.includes("motorcycle") || low.includes("3 ") || low.includes("three")) {
+      const motoLegs = pairs
+        .filter((_, idx) => pairs.findIndex((p) => p.b === pairs[idx].b) === idx)
+        .slice(0, 3)
+        .map((p) => ({ a: p.a, b: p.b, n: Math.min(p.n, 13) }));
+      reply = motoLegs.length
+        ? "Recommended 3-motorcycle dispatch (20 kg / 13 items max each):\n" +
+          motoLegs
+            .map(
+              (l, idx) =>
+                `${idx + 1}. ${sites[l.a].name} → ${sites[l.b].name}: ${l.n} ${sites[l.a].item}`,
+            )
+            .join("\n")
+        : "No open pairs available for motorcycle dispatch.";
+      if (motoLegs.length) {
+        pendingAction = {
+          label: "Confirm: Reserve first motorcycle leg (" + motoLegs[0].n + " items)",
+          run: () => send({ op: "claim", ...motoLegs[0], user }, 2),
+        };
+      }
+    } else if (low.includes("fulfil") || low.includes("inventory") || low.includes("current")) {
+      const items = [...new Set(sites.map((s) => s.item))];
+      reply = items
+        .map((it) => {
+          const sup = sites.filter((s) => !s.type && s.item === it).reduce((a, b) => a + b.n, 0);
+          const dem = sites.filter((s) => s.type && s.item === it).reduce((a, b) => a + b.n, 0);
+          return `• ${it}: ${sup} available vs ${dem} needed (${sup >= dem ? "Sufficient, +" + (sup - dem) : "Shortage of " + (dem - sup)})`;
+        })
+        .join("\n");
+    } else if (low.includes("summary") || low.includes("tonight")) {
+      const avail = sites.filter((s) => !s.type).reduce((a, b) => a + b.n, 0);
+      const need = sites.filter((s) => s.type).reduce((a, b) => a + b.n, 0);
+      const active = runs.filter((r) => r.stage < 2).length;
+      const done = runs.filter((r) => r.stage === 2).reduce((a, b) => a + (b.deliveredQty ?? b.n), 0);
+      reply =
+        `Tonight's Operations Summary:\n` +
+        `• Stock available: ${avail} items | Open demand: ${need} items\n` +
+        `• Active runs: ${active} | Delivered: ${done} items\n` +
+        `• Top priority: ${shelters[0] ? shelters[0].s.name + " (" + shelters[0].pr.total + "/100)" : "All shelters covered"}`;
+    } else {
+      const blankets = shelters.filter((x) => x.s.item === "Blankets");
+      const list = (blankets.length ? blankets : shelters).slice(0, 3);
+      reply = list.length
+        ? "Highest-priority shelters right now:\n" +
+          list
+            .map(
+              (x) =>
+                `• ${x.s.name} — ${x.pr.label} (${x.pr.total}/100)\n  ${x.pr.explanation}`,
+            )
+            .join("\n")
+        : "All shelter requests are currently fulfilled.";
+    }
+    $("#cp-out").textContent = reply;
+    if (pendingAction && !demo) {
+      $("#cp-confirm").hidden = false;
+      $("#cp-exec").textContent = pendingAction.label;
+      $("#cp-exec").onclick = () => pendingAction.run();
+    }
+  }
+  form.querySelectorAll(".cp-q").forEach((b) => {
+    b.onclick = () => ask(b.dataset.q);
+  });
+  ask("Which shelters need blankets most urgently tonight?");
 }

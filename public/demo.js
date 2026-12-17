@@ -216,3 +216,83 @@ async function simulateRush() {
     send();
   }
 }
+
+function whatIfModal() {
+  if (demo) return;
+  modal(
+    "What-If Disruption Simulator",
+    "<p>Run a live disruption in an isolated room to see how WarmRoute responds.</p>" +
+      '<div class="sim-grid">' +
+      btn("1. Temp drops to 3°C (Cold Wave)", "runWhatIf('cold')") +
+      btn("2. 15 volunteers claim at once", "runWhatIf('rush')") +
+      btn("3. Collection hub closes (Karol Bagh)", "runWhatIf('hubClose')") +
+      btn("4. Volunteer cancels reservation", "runWhatIf('cancel')") +
+      btn("5. Shelter receives external donation", "runWhatIf('external')") +
+      btn("6. Urgent demand doubles", "runWhatIf('double')") +
+      "</div>",
+    "Close",
+    () => box.close(),
+  );
+  form.querySelector(".primary").type = "button";
+  form.querySelector(".primary").onclick = () => box.close();
+}
+
+async function runWhatIf(kind) {
+  if (saving || demo) return;
+  box.close();
+  if (kind === "rush") {
+    return simulateRush();
+  }
+  saving = true;
+  try {
+    activeRoom = crypto.randomUUID();
+    history.replaceState(null, "", "?room=" + activeRoom);
+    last = "";
+    localEvents = [];
+    const post = async (body) => {
+      const res = await fetch("/api", {
+        method: "POST",
+        headers: { "x-demo": activeRoom, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      return { code: res.status, state: await res.json() };
+    };
+    const init = await (await fetch("/api", { headers: { "x-demo": activeRoom } })).json();
+    if (kind === "cold") {
+      await post({ op: "settings", coldWave: true });
+      if (!weather) weather = { lows: {}, drops: {}, at: Date.now() };
+      [4, 5, 6, 7, 8].forEach((i, k) => {
+        weather.lows[i] = k < 2 ? 3 : 5;
+        weather.drops[i] = 4.5;
+      });
+      notify("Simulated 3°C cold snap — Cold Wave Mode activated!");
+    } else if (kind === "hubClose") {
+      await post({ op: "edit", a: 0, v: init.sites[0].v, n: 0, urgent: false });
+      notify("Karol Bagh Hub closed (0 stock) — routes rerouted to other hubs.");
+    } else if (kind === "cancel") {
+      const c = await post({ op: "claim", a: 0, b: 4, n: 15, user: "Kabir" });
+      const id = c.state.runs.length - 1;
+      await post({ op: "cancel", id, v: c.state.runs[id].key });
+      notify("Volunteer cancelled — 15 blankets restored to hub & shelter.");
+    } else if (kind === "external") {
+      await post({ op: "edit", a: 4, v: init.sites[4].v, n: 8, urgent: false });
+      notify("Paharganj received external donation — need dropped to 8.");
+    } else if (kind === "double") {
+      for (const idx of [4, 5]) {
+        await post({
+          op: "edit",
+          a: idx,
+          v: init.sites[idx].v,
+          n: init.sites[idx].n * 2,
+          urgent: true,
+        });
+      }
+      notify("Urgent demand doubled — check Stage transfer & Multi-hub split!");
+    }
+  } catch {
+    notify("Simulation failed.");
+  } finally {
+    saving = false;
+    send();
+  }
+}

@@ -95,6 +95,36 @@ function exportReport(fmt) {
   a.download = "warmroute-report." + fmt;
   a.click();
 }
+function toggleTheme() {
+  const dark = document.body.classList.toggle("dark");
+  localStorage.theme = dark ? "dark" : "light";
+  $("#theme-btn").innerHTML = icon(dark ? "sun" : "moon");
+  paint();
+}
+function toggleColdWave() {
+  if (demo) return;
+  if (!isCoord()) return notify("Switch to Coordinator role to toggle Cold Wave Mode.");
+  send({ op: "settings", coldWave: !(settings && settings.coldWave) });
+}
+function toggleFullscreenMap() {
+  const card = $("#map-card");
+  const fs = card.classList.toggle("map-fullscreen");
+  $("#fs-btn").innerHTML = icon(fs ? "minimize-2" : "maximize-2") + (fs ? " Exit" : " Full screen");
+  setTimeout(() => map.invalidateSize(), 60);
+  paint();
+}
+if (localStorage.theme === "dark") document.body.classList.add("dark");
+setInterval(() => {
+  const el = $("#clock");
+  if (el)
+    el.textContent =
+      new Date().toLocaleTimeString("en-IN", {
+        timeZone: "Asia/Kolkata",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      }) + " IST";
+}, 1000);
 box.addEventListener("close", () => {
   if (previewPath) {
     previewPath = null;
@@ -134,7 +164,30 @@ function draw() {
   sites.forEach((s, i) => {
     const coldSnap = !demo && weather && s.type && s.n > 0 && weather.lows[i] <= 8;
     const cool = inCooldown(s);
+    const pr = s.type ? scoreShelter(s, i, weather, settings?.coldWave) : null;
+    if (!s.type && !hidden.has(0)) {
+      L.circle(loc(i), {
+        radius: 2200,
+        color: colors[0],
+        weight: 1,
+        fillOpacity: 0.05,
+        dashArray: "4 4",
+      }).addTo(layer);
+    }
+    if (s.type && s.n > 0 && !hidden.has(1)) {
+      const zoneColor = pr.total >= 75 ? "#e11d48" : pr.total >= 50 ? "#ea580c" : colors[1];
+      L.circle(loc(i), {
+        radius: 1050,
+        color: zoneColor,
+        weight: 1,
+        fillColor: zoneColor,
+        fillOpacity: settings?.coldWave ? 0.18 : 0.09,
+      }).addTo(layer);
+    }
     const occ = s.type && s.beds ? "<br>" + s.occupied + "/" + s.beds + " beds occupied" : "";
+    const prTxt = pr
+      ? "<br><b>" + pr.label + " · " + pr.total + "/100</b><br><small>" + pr.explanation + "</small>"
+      : "";
     const pinTxt = s.type && isCoord() && s.pin ? "<br>Handoff PIN: <b>" + s.pin + "</b>" : "";
     const coolTxt = cool ? "<br><span class=urgent>Paused: " + (s.refusalReason || "Cooldown") + "</span>" : "";
     pin(
@@ -149,6 +202,7 @@ function draw() {
         " " +
         (s.type ? "needed" : "available") +
         occ +
+        prTxt +
         pinTxt +
         coolTxt +
         "</p>" +
@@ -161,19 +215,54 @@ function draw() {
     .forEach((r) => {
       const a = loc(r.a),
         b = loc(r.b);
-      L.polyline([a, b], { color: colors[2], dashArray: "6 6" }).addTo(layer);
-      pin(
+      const km = map.distance(a, b) / 1000;
+      const eta = etaMinutes(km);
+      const angle = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
+      L.polyline([a, b], {
+        color: colors[2],
+        weight: 3,
+        dashArray: "8 8",
+        className: "animated-route",
+      }).addTo(layer);
+      L.marker(
         a.map((x, i) => (x + b[i]) / 2),
-        2,
-        r.user + " · " + r.n + " items · illustrative midpoint",
-      );
+        {
+          icon: L.divIcon({
+            className: "",
+            iconSize: [28, 28],
+            html:
+              '<div class="arrow-pin" style="transform:rotate(' +
+              (angle - 90).toFixed(0) +
+              'deg)">➤</div>',
+          }),
+        },
+      )
+        .addTo(layer)
+        .bindPopup(
+          "<b>" +
+            r.user +
+            "</b> · " +
+            r.n +
+            " " +
+            sites[r.a].item +
+            "<br>ETA ~" +
+            eta +
+            " min (" +
+            km.toFixed(1) +
+            " km)",
+        );
     });
   if (previewPath && previewPath.length >= 2) {
     L.polyline(
       previewPath.map((i) => loc(i)),
-      { color: "#203f60", weight: 4, dashArray: "8 6" },
+      { color: "#203f60", weight: 4, dashArray: "8 6", className: "animated-route" },
     ).addTo(layer);
   }
+  const legendCounts = [
+    sites.filter((s) => !s.type).reduce((n, s) => n + s.n, 0),
+    sites.filter((s) => s.type).reduce((n, s) => n + s.n, 0),
+    runs.filter((r) => r.stage === 1).length,
+  ];
   $("footer").innerHTML = labels
     .map(
       (l, i) =>
@@ -185,7 +274,9 @@ function draw() {
         i +
         ')">' +
         l +
-        "</button>",
+        " (" +
+        legendCounts[i] +
+        ")</button>",
     )
     .join("");
   if (demo) {
@@ -218,15 +309,21 @@ function render() {
     .toUpperCase();
   $("#update").hidden = !isCoord();
   const visibleTabs = isCoord() ? tabs : tabs.slice(0, 3);
-  $("nav").innerHTML = visibleTabs
+  const navHtml = visibleTabs
     .map((t, i) =>
       btn(
-        icon(["layout-dashboard", "package-open", "truck", "boxes"][i]) + t,
+        icon(["layout-dashboard", "package-open", "truck", "boxes"][i]) + "<span>" + t + "</span>",
         "go(" + i + ")",
       ),
     )
     .join("");
-  $("nav").children[page].className = "selected";
+  $("#top-nav").innerHTML = navHtml;
+  $("#bottom-nav").innerHTML = navHtml;
+  $("#top-nav").children[page].className = "selected";
+  $("#bottom-nav").children[page].className = "selected";
+  document.body.classList.toggle("cold-wave", !!(settings && settings.coldWave) && !demo);
+  $("#cold-btn").classList.toggle("active", !!(settings && settings.coldWave));
+  $("#theme-btn").innerHTML = icon(document.body.classList.contains("dark") ? "sun" : "moon");
   $("#heading").textContent = [
     "Relief overview",
     "Available pickups",
@@ -282,11 +379,21 @@ function render() {
         });
     });
   });
-  pairs.sort(demo ? (x, y) => y.urgent - x.urgent || x.d - y.d : compare);
+  pairs.sort(
+    demo
+      ? (x, y) => y.urgent - x.urgent || x.d - y.d
+      : settings?.coldWave
+        ? (x, y) =>
+            scoreShelter(sites[y.b], y.b, weather, true).total -
+              scoreShelter(sites[x.b], x.b, weather, true).total || x.d - y.d
+        : compare,
+  );
   const cards = pairs.map(({ a, b, d, n, urgent }, i) => {
     const q = sites[b];
     const occ = q.beds ? " · " + q.occupied + "/" + q.beds + " beds" : "";
     const surge = !demo && weather && weather.drops && weather.drops[b] >= 3;
+    const pr = scoreShelter(q, b, weather, settings?.coldWave);
+    const eta = etaMinutes(d);
     return (
       '<div class=pick onclick="claim(' +
       i +
@@ -295,11 +402,18 @@ function render() {
       " " +
       sites[a].item +
       "</b>" +
+      '<small class="' +
+      (pr.total >= 75 ? "urgent" : pr.total >= 50 ? "surge" : "") +
+      '">' +
+      pr.total +
+      "/100</small>" +
       (urgent ? "<small class=urgent>Urgent</small>" : "") +
-      (surge ? "<small class=surge>Surge risk</small>" : "") +
+      (surge ? "<small class=surge>Surge</small>" : "") +
       "<span>" +
       d.toFixed(1) +
-      " km</span></div><div class=flex><div class=path><div>" +
+      " km · ~" +
+      eta +
+      "m</span></div><div class=flex><div class=path><div>" +
       sites[a].name +
       "</div><div>" +
       q.name +
@@ -307,7 +421,11 @@ function render() {
       occ +
       "</div></div><button>Claim " +
       icon("arrow-up-right") +
-      "</button></div></div>"
+      '</button></div><div class="explain">' +
+      pr.label +
+      " · " +
+      pr.explanation +
+      "</div></div>"
     );
   });
   const empty = "<p>No matching pickups available.</p>";
@@ -333,11 +451,14 @@ function render() {
             (r.verified ? " · Verified" : "");
       return (
         "<div class=line><b>" +
+        (r.trackingId ? "<span class=trk>" + r.trackingId + "</span> " : "") +
         sites[r.a].name +
         " → " +
         sites[r.b].name +
         "</b><span>" +
-        r.n +
+        (r.deliveredQty !== undefined && r.deliveredQty < r.n
+          ? r.deliveredQty + "/" + r.n
+          : r.n) +
         " " +
         sites[r.a].item +
         " (" +
@@ -355,7 +476,7 @@ function render() {
             mapsLink([r.a, r.b]) +
             '" target="_blank" rel="noopener">Maps ↗</a> ' +
             btn("Manage", "manage(" + r.i + ")")
-          : "") +
+          : btn("Receipt", "downloadReceipt(" + r.i + ")")) +
         "</div></div>"
       );
     });
@@ -662,6 +783,97 @@ function saveWarden(id) {
     urgent: $("#w-urg").checked,
   });
 }
+function downloadReceipt(id) {
+  const r = runs[id];
+  if (!r) return;
+  const lines = [
+    "WARMROUTE DIGITAL DELIVERY RECEIPT",
+    "==================================",
+    "Tracking ID : " + (r.trackingId || "WR-" + (1001 + id)),
+    "From Hub    : " + sites[r.a].name,
+    "Destination : " + sites[r.b].name,
+    "Volunteer   : " + r.user,
+    "Item        : " + sites[r.a].item,
+    "Dispatched  : " + r.n,
+    "Delivered   : " + (r.deliveredQty !== undefined ? r.deliveredQty : r.n),
+    "Damaged/Miss: " + (r.damaged || 0),
+    "PIN Verified: " + (r.verified ? "Yes" : "No"),
+    "Recipient   : " + (r.recipient || "Shelter Staff"),
+    "Note        : " + (r.note || "-"),
+    "",
+    "Chain of Custody:",
+    ...(r.history || []).map(
+      (h) =>
+        " - " +
+        (h.at ? new Date(h.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "Initial") +
+        " | " +
+        h.label,
+    ),
+  ].join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lines], { type: "text/plain" }));
+  a.download = (r.trackingId || "receipt") + ".txt";
+  a.click();
+}
+function openDonorPortal() {
+  const trackable = runs.filter((r) => r.trackingId);
+  modal(
+    "Donor Transparency Portal",
+    "Tracking ID<select id=donor-sel>" +
+      trackable
+        .map(
+          (r, i) =>
+            "<option value=" +
+            i +
+            ">" +
+            r.trackingId +
+            " · " +
+            r.n +
+            " " +
+            sites[r.a]?.item +
+            " (" +
+            ["Reserved", "Out for delivery", "Delivered"][r.stage] +
+            ")</option>",
+        )
+        .join("") +
+      "</select><div id=donor-view></div>",
+    "Close",
+    () => box.close(),
+  );
+  form.querySelector(".primary").type = "button";
+  form.querySelector(".primary").onclick = () => box.close();
+  function renderDonor() {
+    const r = trackable[+$("#donor-sel").value];
+    if (!r) {
+      $("#donor-view").innerHTML = "<p>No tracked contributions yet.</p>";
+      return;
+    }
+    const steps = [
+      ["Items received at " + sites[r.a].name, true],
+      ["Quality & kit weight checked", true],
+      ["Assigned to volunteer (" + r.user + ")", true],
+      ["Out for delivery", r.stage >= 1],
+      ["Delivered to " + sites[r.b].name + (r.verified ? " (PIN verified)" : ""), r.stage === 2],
+    ];
+    $("#donor-view").innerHTML =
+      '<div class="custody">' +
+      steps
+        .map(
+          ([txt, done]) =>
+            '<div class="' + (done ? "done" : "") + '">' + (done ? "✓ " : "○ ") + txt + "</div>",
+        )
+        .join("") +
+      "</div>" +
+      (r.damaged
+        ? "<p>Reconciliation: " + (r.deliveredQty ?? r.n) + "/" + r.n + " delivered (" + r.damaged + " damaged/missing)</p>"
+        : "") +
+      "<p>Anonymised impact: Supports " +
+      (sites[r.b]?.occupied || "shelter") +
+      " residents without exposing personal beneficiary data.</p>";
+  }
+  $("#donor-sel").onchange = renderDonor;
+  renderDonor();
+}
 function manage(id) {
   if (demo) return;
   const r = runs[id],
@@ -685,7 +897,9 @@ function manage(id) {
         (settings.requirePin ? " (required)" : " (optional)") +
         "<input id=handoff-pin maxlength=4 pattern='\\d{4}' placeholder='4-digit PIN'" +
         (settings.requirePin ? " required" : "") +
-        ">Handoff note (optional)<input id=handoff-note maxlength=120 placeholder='e.g. Received by night warden'>"
+        ">Recipient acknowledgement (optional)<input id=handoff-rec maxlength=40 placeholder='e.g. Night Warden'>" +
+        "Damaged / missing items (0–" + r.n + ")<input id=handoff-dmg type=number min=0 max=" + r.n + " value=0>" +
+        "Handoff note (optional)<input id=handoff-note maxlength=120 placeholder='e.g. Received at gate'>"
       : "";
   modal(
     r.n + " " + sites[r.a].item,
@@ -716,6 +930,8 @@ function manage(id) {
           ? {
               pin: $("#handoff-pin")?.value.trim(),
               note: $("#handoff-note")?.value.trim(),
+              recipient: $("#handoff-rec")?.value.trim(),
+              damaged: $("#handoff-dmg") ? +$("#handoff-dmg").value : 0,
             }
           : {}),
       }),

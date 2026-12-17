@@ -709,3 +709,258 @@ button:disabled {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+:focus-visible {
+  outline: 2px solid #ed591e;
+  outline-offset: 2px;
+}
+.cmd-pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: #f1f4f8;
+  color: #243449;
+  white-space: nowrap;
+}
+.cmd-btn {
+  border: 1px solid #d7dde5;
+  background: white;
+  color: #243449;
+  font-size: 13px;
+  padding: 7px 11px;
+}
+.cmd-btn.active {
+  background: #be123c;
+  border-color: #be123c;
+  color: white;
+}
+.map-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.map-fullscreen {
+  position: fixed;
+  inset: 12px;
+  z-index: 1500;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+}
+.map-fullscreen #map {
+  flex: 1;
+  height: auto !important;
+}
+.animated-route {
+  animation: dash-flow 1.4s linear infinite;
+}
+@keyframes dash-flow {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+.arrow-pin {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  background: #8056cf;
+  color: white;
+  border-radius: 50%;
+  border: 2px solid white;
+  font-size: 13px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+.explain {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed #e5e8ed;
+  font-size: 12px;
+  color: #566172;
+}
+.skeleton {
+  min-height: 86px;
+  background: linear-gradient(90deg, #eef1f5 25%, #f7f8fa 50%, #eef1f5 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+}
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+body.cold-wave header {
+  border-bottom: 2px solid #be123c;
+}
+body.cold-wave #dispatch {
+  background: #fff1f2;
+  border-color: #fecdd3;
+  color: #9f1239;
+}
+body.dark {
+  background: #0b1220;
+  color: #e6edf7;
+}
+body.dark header,
+body.dark article,
+body.dark dialog {
+  background: #131d31;
+  border-color: #24324c;
+}
+body.dark span,
+body.dark p,
+body.dark footer,
+body.dark .explain,
+body.dark .feed-row time {
+  color: #9cb0cc;
+}
+body.dark button {
+  color: #c5d2e6;
+}
+body.dark button:hover,
+body.dark .selected {
+  background: #23324d;
+  color: #ff9d70;
+}
+body.dark .primary {
+  background: #ed591e;
+  color: white;
+}
+body.dark .cmd-pill,
+body.dark .line button,
+body.dark .entry button,
+body.dark .presets button {
+  background: #1c2942;
+  color: #dce6f5;
+}
+body.dark .cmd-btn,
+body.dark #share,
+body.dark #rush,
+body.dark #launch {
+  background: #172338;
+  border-color: #2c3e5e;
+  color: #e2ebf8;
+}
+body.dark .pick:hover {
+  background: #19263d;
+}
+body.dark .pick,
+body.dark article > .row,
+body.dark .line,
+body.dark .feed-row,
+body.dark .explain {
+  border-color: #23314a;
+}
+body.dark input,
+body.dark select {
+  background: #0f1829;
+  border-color: #2c3e5e;
+  color: #e6edf7;
+}
+body.dark #dispatch {
+  background: #16263f;
+  border-color: #274066;
+  color: #bfd7f8;
+}
+body.dark .warden {
+  background: #1f1b24;
+  border-color: #5c2b35;
+}
+#bottom-nav {
+  display: none;
+}
+@media (max-width: 760px) {
+  #top-nav {
+    display: none;
+  }
+  main {
+    padding-bottom: 84px;
+  }
+  #bottom-nav {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 1200;
+    background: white;
+    border-top: 1px solid #e3e6e9;
+    padding: 6px 8px;
+    justify-content: space-around;
+  }
+  body.dark #bottom-nav {
+    background: #131d31;
+    border-color: #24324c;
+  }
+  #bottom-nav button {
+    flex-direction: column;
+    gap: 3px;
+    font-size: 11px;
+    min-height: 44px;
+    padding: 6px 10px;
+  }
+}
+
+.sim-grid {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+}
+.sim-grid button,
+#copilot-btn,
+#donor-btn {
+  border: 1px solid #ccd3dc;
+  background: white;
+  color: #243449;
+}
+.sim-grid button {
+  justify-content: flex-start;
+  width: 100%;
+}
+.custody {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 12px;
+  border-radius: 10px;
+  background: #f5f7fa;
+  font-size: 13px;
+}
+.custody .done {
+  color: #117551;
+  font-weight: 600;
+}
+.trk {
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #eef1f5;
+  color: #243449;
+  margin-right: 4px;
+}
+.copilot-log {
+  white-space: pre-wrap;
+  background: #f5f7fa;
+  border-radius: 10px;
+  padding: 12px;
+  margin: 10px 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+body.dark .custody,
+body.dark .copilot-log,
+body.dark .trk {
+  background: #0f1829;
+  color: #dce6f5;
+}
+body.dark .sim-grid button,
+body.dark #copilot-btn,
+body.dark #donor-btn {
+  background: #172338;
+  border-color: #2c3e5e;
+  color: #e2ebf8;
+}

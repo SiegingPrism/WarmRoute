@@ -16,10 +16,16 @@
   <header>
     <section>
       <strong><i data-lucide="route"></i>WarmRoute</strong>
-      <nav></nav>
+      <nav id="top-nav"></nav>
       <aside>
-        <i data-lucide="map-pin"></i> Delhi, IN
-        <button id="avatar" onclick="profile()">AS</button>
+        <span id="clock" class="cmd-pill">--:-- IST</span>
+        <button id="cold-btn" class="cmd-btn" onclick="toggleColdWave()" title="Toggle Cold Wave Emergency Mode">
+          <i data-lucide="snowflake"></i> Cold Wave
+        </button>
+        <button id="theme-btn" class="cmd-btn" onclick="toggleTheme()" aria-label="Toggle dark mode" title="Toggle dark mode">
+          <i data-lucide="moon"></i>
+        </button>
+        <button id="avatar" onclick="profile()" aria-label="Volunteer profile">AS</button>
       </aside>
     </section>
   </header>
@@ -30,10 +36,14 @@
         <span id="subtitle"></span>
       </div>
       <div class="actions">
-        <button id="share" onclick="shareRoom()">
+        <button id="copilot-btn" onclick="openCopilot()">
+          <i data-lucide="sparkles"></i> Copilot</button
+        ><button id="donor-btn" onclick="openDonorPortal()">
+          <i data-lucide="heart-handshake"></i> Donor portal</button
+        ><button id="share" onclick="shareRoom()">
           <i data-lucide="share-2"></i> Share room</button
-        ><button id="rush" onclick="simulateRush()">
-          <i data-lucide="zap"></i> Simulate rush</button
+        ><button id="rush" onclick="whatIfModal()">
+          <i data-lucide="zap"></i> What-If Sim</button
         ><button id="launch" onclick="startDemo()">
           <i data-lucide="play"></i> Run demo</button
         ><button class="primary" id="update" onclick="edit(0)">
@@ -43,12 +53,22 @@
     </div>
     <div id="scenario" hidden></div>
     <article id="dispatch" hidden></article>
-    <div id="stats"></div>
+    <div id="stats">
+      <article class="stat skeleton"></article>
+      <article class="stat skeleton"></article>
+      <article class="stat skeleton"></article>
+      <article class="stat skeleton"></article>
+    </div>
     <div id="grid">
-      <article>
+      <article id="map-card">
         <div class="row">
           <h2>Relief map</h2>
-          <small id="live">Connecting</small>
+          <div class="map-head-actions">
+            <small id="live">Connecting</small>
+            <button id="fs-btn" onclick="toggleFullscreenMap()" aria-label="Toggle full-screen map">
+              <i data-lucide="maximize-2"></i> Full screen
+            </button>
+          </div>
         </div>
         <div id="map"></div>
         <footer></footer>
@@ -66,6 +86,7 @@
     <div id="list"></div>
     <p>WarmRoute · Demo data · Distances are straight-line estimates</p>
   </main>
+  <nav id="bottom-nav" aria-label="Mobile navigation"></nav>
   <dialog>
     <button class="close" onclick="box.close()" aria-label="Close">×</button>
     <form id="form"></form>

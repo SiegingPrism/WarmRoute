@@ -175,3 +175,56 @@ test("weather parse computes temperature drops", () => {
   assert.equal(parsed.lows[4], 6.5);
   assert.equal(parsed.drops[4], 4.5);
 });
+
+test("scoreShelter computes 5-factor explainable priority and Cold Wave boost", () => {
+  const c = vm.createContext({});
+  vm.runInContext(readFileSync("public/dispatch.js", "utf8"), c);
+  const site = {
+    name: "Paharganj Shelter",
+    n: 60,
+    item: "Blankets",
+    urgent: true,
+    elderly: 23,
+    lastDeliveryHours: 36,
+    accessScore: 9,
+  };
+  const w = { lows: { 4: 4 } };
+  const normal = c.scoreShelter(site, 4, w, false);
+  const coldWave = c.scoreShelter(site, 4, w, true);
+  assert.equal(normal.total, 97);
+  assert.equal(normal.label, "Critical priority");
+  assert.equal(coldWave.total, 100);
+  assert.ok(normal.explanation.includes("Forecast low 4°C"));
+  assert.equal(c.etaMinutes(11), 30);
+});
+
+test("coldWave setting toggles and delivery resets lastDeliveryHours", () => {
+  const s = structuredClone(seed);
+  change(s, { op: "settings", coldWave: true });
+  assert.equal(s.settings.coldWave, true);
+  change(s, { op: "claim", a: 0, b: 4, n: 10, user: "Asha" });
+  const id = s.runs.length - 1;
+  change(s, { op: "next", id, v: s.runs[id].key });
+  change(s, { op: "next", id, v: s.runs[id].key });
+  assert.equal(s.sites[4].lastDeliveryHours, 0);
+});
+
+test("trackingId, custody history, and damaged item reconciliation", () => {
+  const s = structuredClone(seed);
+  change(s, { op: "claim", a: 0, b: 4, n: 10, user: "Asha" });
+  const id = s.runs.length - 1;
+  assert.ok(s.runs[id].trackingId.startsWith("WR-"));
+  assert.equal(s.runs[id].history.length, 1);
+  change(s, { op: "next", id, v: s.runs[id].key });
+  change(s, {
+    op: "next",
+    id,
+    v: s.runs[id].key,
+    damaged: 2,
+    recipient: "Night Warden",
+  });
+  assert.equal(s.runs[id].damaged, 2);
+  assert.equal(s.runs[id].deliveredQty, 8);
+  assert.equal(s.runs[id].recipient, "Night Warden");
+  assert.equal(s.runs[id].history.length, 3);
+});
