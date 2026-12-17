@@ -1048,3 +1048,61 @@ body.high-contrast button {
     grid-template-columns: 1fr;
   }
 }
+
+body.dark small {
+  background: #12352c;
+  color: #5eead4;
+}
+body.dark small.urgent,
+body.dark .urgent {
+  background: #3f1520;
+  color: #fda4af;
+}
+body.dark small.surge,
+body.dark .surge {
+  background: #3b240b;
+  color: #fcd34d;
+}
+body.dark .pick button {
+  border-color: #7c3518;
+  color: #ff9d70;
+}
+body.dark.cold-wave #dispatch,
+body.dark #dispatch.cold-alert {
+  background: #2d141c;
+  border-color: #7f1d1d;
+  color: #fecdd3;
+}
+body.dark .cmp th,
+body.dark .cmp td {
+  border-color: #23314a;
+}
+body.dark .cmp tr.sel {
+  background: #23324d;
+  color: #ff9d70;
+}
+body.dark .bar-track {
+  background: #1f2e49;
+}
+body.dark .inline-tts {
+  background: #1c2942;
+  color: #93c5fd;
+}
+body.dark .ext-link {
+  color: #7db8ff;
+}
+body.dark .custody .done {
+  color: #4ade80;
+}
+body.dark .skeleton {
+  background: linear-gradient(90deg, #162236 25%, #20304a 50%, #162236 75%);
+  background-size: 200% 100%;
+}
+body.dark #map {
+  background: #0f1829;
+}
+body.dark .leaflet-popup-content-wrapper,
+body.dark .leaflet-popup-tip {
+  background: #131d31;
+  color: #e6edf7;
+}

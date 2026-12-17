@@ -1,4 +1,4 @@
-const CACHE = "warmroute-v4";
+const CACHE = "warmroute-v5";
 const ASSETS = [
   "/",
   "/index.html",
