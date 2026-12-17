@@ -1,5 +1,6 @@
+import { askCopilot } from "./backend/copilot.mjs";
 import { forecast } from "./backend/weather.mjs";
-import { seed, change, room, recover } from "./backend/domain.mjs";
+import { seed, submit, room, recover } from "./backend/domain.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 const run = promisify(execFile);
@@ -11,6 +12,9 @@ db.exec("CREATE TABLE IF NOT EXISTS state(id INTEGER PRIMARY KEY, data TEXT)");
 db.prepare("INSERT OR IGNORE INTO state VALUES(1,?)").run(JSON.stringify(seed));
 db.exec(
   "CREATE TABLE IF NOT EXISTS demos(room TEXT PRIMARY KEY,data TEXT,expires INTEGER)",
+);
+db.exec(
+  "CREATE TABLE IF NOT EXISTS proofs(path TEXT PRIMARY KEY, data TEXT, expires INTEGER)",
 );
 function sweep(key = "main") {
   const main = key === "main";
@@ -89,6 +93,23 @@ createServer(async (req, res) => {
       );
       return;
     }
+    if (path === "/copilot" && req.method === "POST") {
+      let body = "";
+      for await (const part of req) {
+        body += part;
+        if (body.length > 4096) throw Error();
+      }
+      const key = room(req.headers["x-demo"]);
+      const row =
+        key !== "main"
+          ? db.prepare("SELECT data FROM demos WHERE room=?").get(key)
+          : db.prepare("SELECT data FROM state WHERE id=1").get();
+      const s = JSON.parse(row?.data || JSON.stringify(seed));
+      const { prompt } = JSON.parse(body || "{}");
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify(await askCopilot(prompt, s)));
+      return;
+    }
     if (path === "/api") {
       const key = room(req.headers["x-demo"]);
       const demo = key !== "main";
@@ -106,13 +127,21 @@ createServer(async (req, res) => {
         let body = "";
         for await (const part of req) {
           body += part;
-          if (body.length > 4096) throw Error();
+          if (body.length > 24576) throw Error();
         }
         sweep(key);
         db.exec("BEGIN IMMEDIATE");
         try {
           const s = get();
-          change(s, JSON.parse(body));
+          const proof = submit(s, body);
+          if (proof) {
+            db.prepare("DELETE FROM proofs WHERE expires<?").run(Date.now());
+            db.prepare("INSERT INTO proofs VALUES(?,?,?)").run(
+              proof.path,
+              proof.data,
+              demo ? Date.now() + 3600000 : null,
+            );
+          }
           if (demo) {
             db.prepare("DELETE FROM demos WHERE expires<?").run(Date.now());
             db.prepare("INSERT OR REPLACE INTO demos VALUES(?,?,?)").run(
@@ -131,6 +160,19 @@ createServer(async (req, res) => {
       res.end(JSON.stringify(get()));
       return;
     }
+    if (path.startsWith("/proof/")) {
+      const row = db
+        .prepare(
+          "SELECT data FROM proofs WHERE path=? AND (expires IS NULL OR expires>?)",
+        )
+        .get(path, Date.now());
+      if (!row) throw Error();
+      res.writeHead(200, {
+        "Content-Type": "image/jpeg",
+        "Cache-Control": "no-store",
+      });
+      return res.end(Buffer.from(row.data, "base64"));
+    }
     const f = path === "/" ? "index.html" : path.slice(1);
     if (!/^[\w.-]+$/.test(f)) throw Error();
     res.setHeader(
@@ -139,6 +181,7 @@ createServer(async (req, res) => {
         js: "text/javascript",
         css: "text/css",
         html: "text/html",
+        webmanifest: "application/manifest+json",
         woff2: "font/woff2",
       }[f.split(".").pop()] || "application/octet-stream",
     );

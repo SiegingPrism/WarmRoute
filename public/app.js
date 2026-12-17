@@ -184,7 +184,7 @@ function render() {
     "Quantities exclude reserved supplies and covered requests.",
   ][page];
   $("#grid").hidden = $("#stats").hidden = !!page;
-  const sum = (a) => a.reduce((n, s) => n + s.n, 0);
+  const sum = (a) => a.reduce((n, s) => n + (s.deliveredQty ?? s.n), 0);
   $("#stats").innerHTML = [
     "Items available",
     "Items needed",
@@ -206,14 +206,18 @@ function render() {
           sum(sites.filter((s) => !s.type)),
           sum(sites.filter((s) => s.type)),
           runs.filter((r) => r.stage < 2).length,
-          sum(runs.filter((r) => r.stage === 2)),
+          sum(
+            runs.filter(
+              (r) => r.stage === 2 && !r.transfer && r.deliveredQty !== 0,
+            ),
+          ),
         ][i] +
         "</b></div></article>",
     )
     .join("");
   pairs = [];
   sites.forEach((q, b) => {
-    if (!q.type || !q.n) return;
+    if (!q.type || !q.n || q.cooldownUntil > Date.now()) return;
     sites.forEach((p, a) => {
       if (!p.type && p.n && p.item === q.item)
         pairs.push({
@@ -440,7 +444,9 @@ function claim(i) {
       "</b>" +
       '<div id="journey"></div>' +
       directions([a, b]) +
-      "<p>Collect within 30 minutes or the reservation will be released.</p>" +
+      "<p>" +
+      holdMessage() +
+      "</p>" +
       "<b>" +
       sites[a].item +
       "</b>" +
@@ -495,11 +501,23 @@ function claim(i) {
   number.oninput = previewQuantity;
   previewQuantity();
 }
+const dashboardRoom = new URLSearchParams(location.search).get("room");
+const roomHeaders = dashboardRoom ? { "x-demo": dashboardRoom } : {};
+let holdMinutes = 30;
+function holdMessage() {
+  return tr(
+    "Collect within " +
+      holdMinutes +
+      " minutes or the reservation will be released.",
+    holdMinutes + " मिनट में सामान लें। इसके बाद आरक्षण स्वतः रद्द हो जाएगा।",
+  );
+}
+let pinRequired = false;
 function manage(id) {
   if (demo) return;
   const r = runs[id],
     data = { id, v: r.key };
-  const canRedirect = role === "coordinator" || r.declined;
+  const canRedirect = !r.transfer && (role === "coordinator" || r.declined);
   const alternatives = canRedirect
     ? sites
         .map((s, b) => ({
@@ -511,6 +529,7 @@ function manage(id) {
         .filter(
           ({ s, b }) =>
             s.type &&
+            !(s.cooldownUntil > Date.now()) &&
             b !== r.b &&
             s.item === sites[r.a].item &&
             s.n > 0 &&
@@ -542,7 +561,12 @@ function manage(id) {
       sites[r.b].name +
       "</p>" +
       deadline(r) +
-      (r.stage === 1 && !r.declined ? handoff(r) : "") +
+      (r.stage === 1 && !r.declined && !r.transfer
+        ? handoff(r) +
+          (pinRequired
+            ? "<label>Warden PIN<input id=deliveryPin required inputmode=numeric></label>"
+            : "")
+        : "") +
       (!r.declined ? directions(r.stage ? [r.b] : [r.a, r.b]) : "") +
       (!canRedirect
         ? ""
@@ -567,14 +591,14 @@ function manage(id) {
         ? "<button type=button id=cancel>Release reservation</button>"
         : ""),
     r.stage ? "Mark delivered" : "Mark picked up",
-    () => send({ ...data, op: "next" }),
+    () => send({ ...data, op: "next", pin: $("#deliveryPin")?.value }),
   );
   if (r.declined) {
     form.querySelector(".primary").remove();
     form.onsubmit = (e) => e.preventDefault();
     form.querySelector("p").textContent +=
       " · Shelter declined this load. Delivery paused.";
-  } else if (role === "coordinator") {
+  } else if (!r.transfer && role === "coordinator") {
     const refuse = document.createElement("button");
     refuse.type = "button";
     refuse.textContent = "Shelter no longer needs this load";
@@ -650,13 +674,14 @@ async function send(body, target) {
         "/api",
         body
           ? {
+              headers: roomHeaders,
               method: "POST",
               body: JSON.stringify({
                 ...body,
                 actor: { role, facility, name: user },
               }),
             }
-          : {},
+          : { headers: roomHeaders },
       ),
       raw = await res.text();
     if (token !== seq) return;
@@ -692,10 +717,16 @@ async function send(body, target) {
         data.events?.[0] &&
         data.events[0].uid !== events[0]?.uid
       )
-        notify(actions[data.events[0].op] + " · " + data.events[0].site);
+        notify(
+          (actions[data.events[0].op] || data.events[0].op) +
+            " · " +
+            (data.events[0].site || "Operations"),
+        );
       events = data.events || [];
       sites = data.sites;
       runs = data.runs;
+      holdMinutes = data.settings?.staleMinutes || 30;
+      pinRequired = !!data.settings?.requirePin;
       if (!last || added)
         map.fitBounds(
           sites.map((s, i) => loc(i)),

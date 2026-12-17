@@ -23,13 +23,13 @@ function activity() {
       .map(
         (e) =>
           "<div class=event><b>" +
-          actions[e.op] +
+          (actions[e.op] || e.op) +
           "</b> · " +
-          e.n +
+          (e.n ?? "") +
           " " +
           (e.item || "items") +
           "<br>" +
-          e.site +
+          (e.site ?? "Operations") +
           "<p>" +
           new Date(e.at).toLocaleString(
             document.documentElement.lang === "hi" ? "hi-IN" : "en-IN",
@@ -43,8 +43,11 @@ function activity() {
   );
 }
 function impact() {
-  const done = runs.filter((r) => r.stage === 2);
-  const total = (arr) => arr.reduce((sum, r) => sum + r.n, 0);
+  const done = runs.filter(
+    (r) => r.stage === 2 && !r.transfer && r.deliveredQty !== 0,
+  );
+  const total = (arr) =>
+    arr.reduce((sum, r) => sum + (r.deliveredQty ?? r.n), 0);
   const bars = sites
     .map((s, i) => [s.name, total(done.filter((r) => r.b === i))])
     .filter((x) => x[1])

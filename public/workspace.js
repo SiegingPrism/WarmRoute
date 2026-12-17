@@ -322,7 +322,11 @@ function enhance() {
     runs.filter((r) => r.stage === 1 && (!mine || r.user === user)).length +
       " " +
       tr("in transit", "रास्ते में"),
-    new Set(runs.filter((r) => r.stage === 2).map((r) => r.b)).size +
+    new Set(
+      runs
+        .filter((r) => r.stage === 2 && !r.transfer && r.deliveredQty !== 0)
+        .map((r) => r.b),
+    ).size +
       " " +
       tr("served", "आश्रयों तक पहुँचे"),
   ];
@@ -372,11 +376,11 @@ function enhance() {
             "<div>" +
             icon(e.op === "expired" ? "timer" : "circle-check") +
             "<div><b>" +
-            actions[e.op] +
+            (actions[e.op] || e.op) +
             "</b><p>" +
-            e.site +
+            (e.site ?? "Operations") +
             " · " +
-            e.n +
+            (e.n ?? "") +
             " " +
             (e.item || "items") +
             "</p></div><time>" +
@@ -512,13 +516,15 @@ function exportImpact() {
   const rows = [
     ["Completed (UTC)", "From", "To", "Item", "Quantity", "Confirmation"],
   ];
-  for (const r of runs.filter((r) => r.stage === 2))
+  for (const r of runs.filter(
+    (r) => r.stage === 2 && !r.transfer && r.deliveredQty !== 0,
+  ))
     rows.push([
       r.finishedAt ? new Date(r.finishedAt).toISOString() : "",
       sites[r.a].name,
       sites[r.b].name,
       sites[r.a].item,
-      r.n,
+      r.deliveredQty ?? r.n,
       r.verified ? "Shelter" : "Manual or sample",
     ]);
   const cell = (x) =>

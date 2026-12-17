@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -eu
-for file in test/browser.py test/roles.py test/community.py test/mobile.py test/workspace.py; do
+for file in test/browser.py test/roles.py test/community.py test/mobile.py test/workspace.py test/operations.py; do
   DB=:memory: PORT=3001 node server.mjs &
   pid=$!
   trap 'kill "$pid" 2>/dev/null || true' EXIT

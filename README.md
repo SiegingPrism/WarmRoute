@@ -19,6 +19,14 @@ Open [localhost on port 3000](http://localhost:3000). Choose **Run demo** as Coo
 
 By default SQLite stores the shared state in `warmroute.db`. Use `DB=:memory: npm start` for a disposable rehearsal. Maps and forecasts need internet access. The inventory and claim workflows run locally. Select हिन्दी for Hindi. Personal names, location names and external map labels retain their source spelling.
 
+## Operations console
+
+Choose **Operations ↗** in the dashboard or visit [the console](http://localhost:3000/operations.html). Select the WarmRoute name to return. Both views use the same inventory and preserve the shared room when switching views. Role preferences are independent.
+
+Use the console for multi-hub pickups, transfers, shifts, the warden view, PIN handoffs and simulations. Damaged items reopen shelter demand. Only successful handoffs reset the time since the last delivery. Hub transfers are excluded from shelter impact.
+
+The console queues failed updates in browser storage. **Review conflicts** shows rejected attempts. Check current availability, dismiss the saved attempt and submit a fresh update if needed. The server remembers the last 128 request IDs per room to prevent duplicate retries. Photos are stored separately from room snapshots. Use fictional data only. The demo shares room data, including PINs and photo links, with everyone who can access the room.
+
 ## Explore the dashboard
 
 The overview opens on the relief map. Select the WarmRoute logo to revisit the welcome illustration. The map toolbar searches sites by name or item, fits all locations or opens a full-screen view. Escape closes the expanded map. Filter by urgency, blankets or jackets, then select **Show route** on a pickup to isolate its route and see the distance and travel estimate. The marker represents a planned route, never a live vehicle.
@@ -41,7 +49,7 @@ Impact separates shelter-confirmed items from manual and sample completions. The
 ## Inventory guarantees
 
 - A claim checks both the available supply and outstanding demand. A stale or conflicting update returns HTTP 409. Both legs of a combined plan must succeed before anything is saved.
-- An uncollected load is held for **30 minutes**. Source stock returns on expiry. Demand reopens unless the shelter explicitly declined the load. Each leg expires independently. Picked-up items never return to stock on a timer.
+- An uncollected load is held for **30 minutes by default**. The console can change this window. Source stock returns on expiry. Demand reopens unless the shelter explicitly declined the load. Each leg expires independently. Picked-up items never return to stock on a timer.
 - The local server checks expiry on API access and every 15 seconds for the shared room. Older reservations without timestamps receive a fresh window on first recovery. After a restart the server checks persisted deadlines. The Lambda adapter checks on API access. DynamoDB room TTL is separate from reservation expiry.
 - A declined run cannot be completed. A shelter can also confirm just the quantity accepted. Only that part counts as delivered. The remainder stays on hold with the driver. A compatible destination can take all or part of a held load. Any balance stays on hold. An in-transit balance returns to available stock only after a physical return is recorded.
 

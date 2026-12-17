@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><meta name="theme-color" content="#ed591e" /><link
+    rel="manifest"
+    href="manifest.webmanifest"
+  /><link rel="icon" href="data:," /><title>WarmRoute · Delhi</title>
+  <link rel="stylesheet" href="leaflet.css" /><link
+    rel="stylesheet"
+    href="ops-style.css"
+  />
+  <script src="leaflet.js"></script>
+  <script src="lucide.min.js"></script>
+  <header>
+    <section>
+      <a href="/" title="Return to dashboard" onclick="if(activeRoom)this.href='/?room='+encodeURIComponent(activeRoom)" style="color:inherit"><strong><i data-lucide="route"></i>WarmRoute</strong></a>
+      <nav id="top-nav"></nav>
+      <aside>
+        <span id="clock" class="cmd-pill">--:-- IST</span>
+        <button id="gps-btn" class="cmd-btn" onclick="toggleGps()" title="Share live volunteer GPS (with consent)">
+          <i data-lucide="locate"></i> GPS
+        </button>
+        <button id="sos-btn" class="cmd-btn" onclick="emergencyHelp()" title="Emergency relief contacts">
+          <i data-lucide="phone-call"></i> SOS
+        </button>
+        <button id="cold-btn" class="cmd-btn" onclick="toggleColdWave()" title="Toggle Cold Wave Emergency Mode">
+          <i data-lucide="snowflake"></i> Cold Wave
+        </button>
+        <button id="hc-btn" class="cmd-btn" onclick="toggleContrast()" aria-label="Toggle high contrast" title="Toggle high contrast">
+          <i data-lucide="contrast"></i>
+        </button>
+        <button id="theme-btn" class="cmd-btn" onclick="toggleTheme()" aria-label="Toggle dark mode" title="Toggle dark mode">
+          <i data-lucide="moon"></i>
+        </button>
+        <button id="avatar" onclick="profile()" aria-label="Volunteer profile">AS</button>
+      </aside>
+    </section>
+  </header>
+  <main>
+    <div class="row">
+      <div>
+        <h1 id="heading"></h1>
+        <span id="subtitle"></span>
+      </div>
+      <div class="actions">
+        <button id="copilot-btn" onclick="openCopilot()">
+          <i data-lucide="sparkles"></i> Copilot</button
+        ><button id="donor-btn" onclick="openDonorPortal()">
+          <i data-lucide="heart-handshake"></i> Donor portal</button
+        ><button id="share" onclick="shareRoom()">
+          <i data-lucide="share-2"></i> Share room</button
+        ><button id="rush" onclick="whatIfModal()">
+          <i data-lucide="zap"></i> What-If Sim</button
+        ><button id="launch" onclick="startDemo()">
+          <i data-lucide="play"></i> Run demo</button
+        ><button class="primary" id="update" onclick="edit(0)">
+          <i data-lucide="plus"></i> Update supplies
+        </button>
+      </div>
+    </div>
+    <div id="scenario" hidden></div>
+    <article id="dispatch" hidden></article>
+    <div id="stats">
+      <article class="stat skeleton"></article>
+      <article class="stat skeleton"></article>
+      <article class="stat skeleton"></article>
+      <article class="stat skeleton"></article>
+    </div>
+    <div id="grid">
+      <article id="map-card">
+        <div class="row">
+          <h2>Relief map</h2>
+          <div class="map-head-actions">
+            <button hidden id="reviewSync" onclick="reviewSync()"></button><small id="live">Connecting</small>
+            <button id="fs-btn" onclick="toggleFullscreenMap()" aria-label="Toggle full-screen map">
+              <i data-lucide="maximize-2"></i> Full screen
+            </button>
+          </div>
+        </div>
+        <div id="map"></div>
+        <footer></footer>
+      </article>
+      <article>
+        <div class="row">
+          <h2>Suggested pickups</h2>
+          <button onclick="go(1)">
+            View all <i data-lucide="arrow-right"></i>
+          </button>
+        </div>
+        <div id="matches"></div>
+      </article>
+    </div>
+    <div id="list"></div>
+    <p>WarmRoute · Demo data · Distances are straight-line estimates</p>
+  </main>
+  <nav id="bottom-nav" aria-label="Mobile navigation"></nav>
+  <dialog>
+    <button class="close" onclick="box.close()" aria-label="Close">×</button>
+    <form id="form"></form>
+  </dialog>
+  <div id="toast" hidden></div>
+  <script src="ops-dispatch.js"></script>
+  <script src="ops-demo.js"></script>
+  <script src="ops-app.js"></script>
+</html>

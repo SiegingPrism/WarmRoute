@@ -86,7 +86,7 @@ function planner() {
   let route;
   modal(
     "Plan two deliveries",
-    `<div class="planfields"><label>${tr("Capacity (items)", "क्षमता (वस्तुएँ)")}<input type=number id=capacity value=60 min=2 max=9999 required></label><label>${tr("First pickup", "पहला पिकअप")}<select id=startHub><option value="-1">${tr("Any hub", "कोई भी केंद्र")}</option>${sites.map((s, i) => (!s.type && s.n ? '<option value="' + i + '">' + s.name + "</option>" : "")).join("")}</select></label></div><label>${tr("Allocation", "वितरण")}<select id=allocation><option value="fill">${tr("Fill the higher priority request first", "पहले प्राथमिक माँग पूरी करें")}</option><option value="split">${tr("Share capacity across both stops", "दोनों पड़ावों में क्षमता बाँटें")}</option></select></label><div id=itinerary></div><p>Collect within 30 minutes or the reservation will be released.</p>`,
+    `<div class="planfields"><label>${tr("Capacity (items)", "क्षमता (वस्तुएँ)")}<input type=number id=capacity value=60 min=2 max=9999 required></label><label>${tr("First pickup", "पहला पिकअप")}<select id=startHub><option value="-1">${tr("Any hub", "कोई भी केंद्र")}</option>${sites.map((s, i) => (!s.type && s.n ? '<option value="' + i + '">' + s.name + "</option>" : "")).join("")}</select></label></div><label>${tr("Allocation", "वितरण")}<select id=allocation><option value="fill">${tr("Fill the higher priority request first", "पहले प्राथमिक माँग पूरी करें")}</option><option value="split">${tr("Share capacity across both stops", "दोनों पड़ावों में क्षमता बाँटें")}</option></select></label><div id=itinerary></div><p>${holdMessage()}</p>`,
     "Reserve both for " + user,
     () => {
       if (route)

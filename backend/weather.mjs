@@ -9,7 +9,8 @@ const url =
 let cache,
   until = 0;
 export function parse(data, now) {
-  const lows = {};
+  const lows = {},
+    drops = {};
   if (data.length !== shelters.length) throw Error();
   data.forEach(({ hourly }, i) => {
     const { time, temperature_2m: t } = hourly;
@@ -20,9 +21,12 @@ export function parse(data, now) {
       time.some((x, j) => x !== Math.floor(now / 3600000) * 3600 + 3600 * j)
     )
       throw Error();
-    lows[seed.sites.indexOf(shelters[i])] = Math.min(...t);
+    const idx = seed.sites.indexOf(shelters[i]);
+    const minT = Math.min(...t);
+    lows[idx] = minT;
+    drops[idx] = +(t[0] - minT).toFixed(1);
   });
-  return { lows, at: now };
+  return { lows, drops, at: now };
 }
 export async function forecast(
   load = async (url) =>

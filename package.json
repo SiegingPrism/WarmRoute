@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "stage": "mkdir -p work/package && cp backend/*.mjs work/package/ && cp -R public work/package/ && sed -i \"s|/tiles/|https://tile.openstreetmap.org/|g\" work/package/public/app.js work/package/public/journey.js",
+    "stage": "mkdir -p work/package && cp backend/*.mjs work/package/ && cp -R public work/package/ && sed -i \"s|/tiles/|https://tile.openstreetmap.org/|g\" work/package/public/app.js work/package/public/journey.js work/package/public/ops-app.js work/package/public/workspace.js",
     "test": "node --test test/*.mjs"
   },
   "devDependencies": {

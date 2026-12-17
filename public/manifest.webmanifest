@@ -1,0 +1,8 @@
+{
+  "name": "WarmRoute · Delhi Relief Dispatch",
+  "short_name": "WarmRoute",
+  "start_url": "/operations.html",
+  "display": "standalone",
+  "background_color": "#f7f8f9",
+  "theme_color": "#ed591e"
+}
