@@ -76,8 +76,8 @@ function compare(x, y) {
     Number(y.urgent) - Number(x.urgent) || cold(y.b) - cold(x.b) || x.d - y.d
   );
 }
-function plan(matches, stock, dist, capacity) {
-  let best;
+function planTop(matches, stock, dist, capacity, limit = 3) {
+  const candidates = [];
   for (const x of matches)
     for (const y of matches) {
       if (x.b === y.b || compare(x, y) > 0) continue;
@@ -92,6 +92,7 @@ function plan(matches, stock, dist, capacity) {
         { a: x.a, b: x.b, n: first },
         { a: y.a, b: y.b, n: second },
       ];
+      let bestForPair;
       for (const stops of [
         [x.a, y.a, x.b, y.b],
         [y.a, x.a, x.b, y.b],
@@ -107,12 +108,27 @@ function plan(matches, stock, dist, capacity) {
           first + second,
           -km,
         ];
-        const diff = best ? score.findIndex((v, i) => v !== best.score[i]) : -1;
-        if (!best || (diff >= 0 && score[diff] > best.score[diff]))
-          best = { path, legs, km, score };
+        const diff = bestForPair
+          ? score.findIndex((v, i) => v !== bestForPair.score[i])
+          : -1;
+        if (
+          !bestForPair ||
+          (diff >= 0 && score[diff] > bestForPair.score[diff])
+        )
+          bestForPair = { path, legs, km, score };
       }
+      if (bestForPair) candidates.push(bestForPair);
     }
-  return best;
+  candidates.sort((a, b) => {
+    for (let i = 0; i < a.score.length; i++) {
+      if (b.score[i] !== a.score[i]) return b.score[i] - a.score[i];
+    }
+    return 0;
+  });
+  return candidates.slice(0, limit);
+}
+function plan(matches, stock, dist, capacity) {
+  return planTop(matches, stock, dist, capacity, 1)[0];
 }
 function splitPlan(b, stock, dist, capacity) {
   const shelter = stock[b];
@@ -260,34 +276,53 @@ function dispatchBar() {
   bar.classList.toggle("cold-alert", !!snap);
 }
 function planner() {
-  let route;
+  let route,
+    routes = [],
+    pickedIdx = 0;
   modal(
     "Plan two deliveries",
     "Vehicle presets" +
       vehiclePresets("capacity") +
-      "Vehicle capacity in items<input type=number id=capacity value=60 min=2 max=9999 required><div id=itinerary></div>",
+      "Vehicle capacity in items<input type=number id=capacity value=60 min=2 max=9999 required><div id=cmp-table></div><div id=itinerary></div>",
     "Reserve both for " + user,
     () => {
       if (route)
         send({ op: "batch", legs: route.legs, path: route.path, user }, 2);
     },
   );
-  function update() {
-    const cap = $("#capacity");
-    route =
-      cap.validity.valid &&
-      plan(
-        pairs,
-        sites,
-        (i, j) => map.distance(loc(i), loc(j)) / 1000,
-        +cap.value,
-      );
+  function showSelected() {
+    route = routes[pickedIdx] || null;
     previewPath = route ? route.path : null;
     if (!page) draw();
     form.querySelector(".primary").disabled = !route;
     const totalKg = route
       ? route.legs.reduce((s, l) => s + l.n * itemWeight(sites[l.a].item), 0)
       : 0;
+    $("#cmp-table").innerHTML =
+      routes.length > 1
+        ? '<table class="cmp"><tr><th>Route</th><th>Items</th><th>Dist / ETA</th><th>Urgent</th></tr>' +
+          routes
+            .map(
+              (r, idx) =>
+                '<tr class="' +
+                (idx === pickedIdx ? "sel" : "") +
+                '" onclick="window._pickRoute(' +
+                idx +
+                ')"><td>' +
+                r.legs.map((l) => sites[l.b].name.split(" ")[0]).join(" + ") +
+                "</td><td>" +
+                r.score[2] +
+                "</td><td>" +
+                r.km.toFixed(1) +
+                "km · " +
+                etaMinutes(r.km) +
+                "m</td><td>" +
+                r.score[0] +
+                "/2</td></tr>",
+            )
+            .join("") +
+          "</table>"
+        : "";
     $("#itinerary").innerHTML = route
       ? "<b>" +
         route.score[2] +
@@ -317,6 +352,24 @@ function planner() {
         mapsLink(route.path) +
         '" target="_blank" rel="noopener">Open route in Google Maps ↗</a></p><p>Prioritises urgent requests, cold risk, then quantity and shorter distance. Travel to the first pickup is excluded.</p>'
       : "<p>Increase capacity or claim a single pickup. The first request is filled before adding another.</p>";
+  }
+  window._pickRoute = (idx) => {
+    pickedIdx = idx;
+    showSelected();
+  };
+  function update() {
+    const cap = $("#capacity");
+    routes = cap.validity.valid
+      ? planTop(
+          pairs,
+          sites,
+          (i, j) => map.distance(loc(i), loc(j)) / 1000,
+          +cap.value,
+          3,
+        )
+      : [];
+    pickedIdx = 0;
+    showSelected();
   }
   $("#capacity").oninput = update;
   update();
@@ -652,6 +705,17 @@ function openCopilot() {
       $("#cp-exec").textContent = pendingAction.label;
       $("#cp-exec").onclick = () => pendingAction.run();
     }
+    fetch("/copilot", {
+      method: "POST",
+      headers: activeRoom ? { "x-demo": activeRoom } : {},
+      body: JSON.stringify({ prompt: text }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && d.source === "bedrock" && d.reply && $("#cp-out"))
+          $("#cp-out").textContent = d.reply + "\n\n(Powered by Amazon Bedrock)";
+      })
+      .catch(() => {});
   }
   form.querySelectorAll(".cp-q").forEach((b) => {
     b.onclick = () => ask(b.dataset.q);

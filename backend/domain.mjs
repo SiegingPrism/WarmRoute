@@ -46,6 +46,7 @@ export const seed = {
   ],
   events: [],
   shifts: {},
+  locations: {},
   settings: { staleMinutes: 30, requirePin: false, coldWave: false },
 };
 
@@ -73,11 +74,16 @@ export function change(
     note,
     damaged,
     recipient,
+    photo,
     occupied,
     staleMinutes,
     requirePin,
     coldWave,
     status,
+    window: shiftWindow,
+    x,
+    y,
+    off,
     now = Date.now(),
     _quiet = false,
   },
@@ -163,6 +169,25 @@ export function change(
     return;
   }
 
+  if (op === "gps") {
+    check(typeof user === "string" && /^[\p{L} .'-]{1,40}$/u.test(user));
+    if (!s.locations) s.locations = {};
+    if (off) {
+      delete s.locations[user];
+    } else {
+      check(
+        Number.isFinite(x) &&
+          Number.isFinite(y) &&
+          x >= 28 &&
+          x <= 29 &&
+          y >= 76.5 &&
+          y <= 78,
+      );
+      s.locations[user] = { x: +x.toFixed(5), y: +y.toFixed(5), at: now };
+    }
+    return;
+  }
+
   if (op === "shift") {
     check(
       typeof user === "string" &&
@@ -170,8 +195,9 @@ export function change(
         ["Available", "On route", "Off shift"].includes(status),
     );
     if (!s.shifts) s.shifts = {};
-    s.shifts[user] = status;
-    if (!_quiet) logEvent(s, now, "shift", `${user} is now ${status}`);
+    const label = shiftWindow ? `${status} (${String(shiftWindow).slice(0, 24)})` : status;
+    s.shifts[user] = label;
+    if (!_quiet) logEvent(s, now, "shift", `${user} is now ${label}`);
     return;
   }
 
@@ -329,6 +355,10 @@ export function change(
         if (typeof note === "string" && note.trim()) {
           check(note.trim().length <= 120);
           r.note = note.trim();
+        }
+        if (typeof photo === "string" && photo.startsWith("data:image/")) {
+          check(photo.length <= 16000);
+          r.photo = photo;
         }
         r.deliveredAt = now;
         r.history.push({

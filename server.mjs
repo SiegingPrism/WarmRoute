@@ -1,4 +1,5 @@
 import { forecast } from "./backend/weather.mjs";
+import { askCopilot } from "./backend/copilot.mjs";
 import { seed, change, room } from "./backend/domain.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -20,9 +21,11 @@ createServer(async (req, res) => {
         "curl",
         [
           "-fsS",
+          "-A",
+          "WarmRoute/1.0",
           "--max-time",
           "8",
-          "https://basemaps.cartocdn.com/rastertiles/voyager/" + path.slice(7),
+          "https://tile.openstreetmap.org/" + path.slice(7),
         ],
         { encoding: "buffer" },
       );
@@ -47,6 +50,23 @@ createServer(async (req, res) => {
       );
       return;
     }
+    if (path === "/copilot" && req.method === "POST") {
+      let body = "";
+      for await (const part of req) {
+        body += part;
+        if (body.length > 4096) throw Error();
+      }
+      const key = room(req.headers["x-demo"]);
+      const row =
+        key !== "main"
+          ? db.prepare("SELECT data FROM demos WHERE room=?").get(key)
+          : db.prepare("SELECT data FROM state WHERE id=1").get();
+      const s = JSON.parse(row?.data || JSON.stringify(seed));
+      const { prompt } = JSON.parse(body || "{}");
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify(await askCopilot(prompt, s)));
+      return;
+    }
     if (path === "/api") {
       const key = room(req.headers["x-demo"]);
       const demo = key !== "main";
@@ -64,7 +84,7 @@ createServer(async (req, res) => {
         let body = "";
         for await (const part of req) {
           body += part;
-          if (body.length > 4096) throw Error();
+          if (body.length > 24576) throw Error();
         }
         db.exec("BEGIN IMMEDIATE");
         try {

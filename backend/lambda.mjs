@@ -1,4 +1,5 @@
 import { forecast } from "./weather.mjs";
+import { askCopilot } from "./copilot.mjs";
 import {
   DynamoDBClient,
   GetItemCommand,
@@ -26,7 +27,7 @@ export async function api(key, body) {
   }
   const { rev, state } = await read();
   if (body === undefined) return json(200, state);
-  if (typeof body !== "string" || body.length > 4096) return json(400, {});
+  if (typeof body !== "string" || body.length > 24576) return json(400, {});
   try {
     change(state, JSON.parse(body));
   } catch {
@@ -66,6 +67,24 @@ export async function handler(event) {
     };
   const path = event.rawPath;
   if (path === "/weather") return json(200, await forecast());
+  if (path === "/copilot" && event.requestContext.http.method === "POST") {
+    let key;
+    try {
+      key = room(event.headers["x-demo"]);
+    } catch {
+      return json(400, {});
+    }
+    const { Item } = await client.send(
+      new GetItemCommand({
+        TableName,
+        Key: { room: { S: key } },
+        ConsistentRead: true,
+      }),
+    );
+    const state = Item ? JSON.parse(Item.data.S) : structuredClone(seed);
+    const { prompt } = JSON.parse(event.body || "{}");
+    return json(200, await askCopilot(prompt, state));
+  }
   if (path === "/api") {
     let key;
     try {

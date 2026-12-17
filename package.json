@@ -6,7 +6,7 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "stage": "mkdir -p work/package && cp backend/*.mjs work/package/ && cp -R public work/package/ && sed -i \"s|/tiles/|https://basemaps.cartocdn.com/rastertiles/voyager/|g\" work/package/public/app.js",
+    "stage": "mkdir -p work/package && cp backend/*.mjs work/package/ && cp -R public work/package/ && node -e \"const fs=require('fs'),p='work/package/public/app.js';fs.writeFileSync(p,fs.readFileSync(p,'utf8').replaceAll('/tiles/','https://tile.openstreetmap.org/'))\"",
     "test": "node --test test/*.mjs"
   },
   "devDependencies": {

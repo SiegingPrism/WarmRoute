@@ -5,7 +5,10 @@ let sites = [],
   runs = [],
   events = [],
   shifts = {},
+  locations = {},
   localEvents = [],
+  gpsWatchId = null,
+  prevStats = [0, 0, 0, 0],
   settings = { staleMinutes: 30, requirePin: false },
   pairs = [],
   page = 0,
@@ -95,6 +98,87 @@ function exportReport(fmt) {
   a.download = "warmroute-report." + fmt;
   a.click();
 }
+function toggleContrast() {
+  const hc = document.body.classList.toggle("high-contrast");
+  localStorage.contrast = hc ? "1" : "0";
+  $("#hc-btn").classList.toggle("active", hc);
+}
+if (localStorage.contrast === "1") document.body.classList.add("high-contrast");
+function toggleGps() {
+  if (demo) return;
+  if (gpsWatchId !== null) {
+    navigator.geolocation?.clearWatch(gpsWatchId);
+    gpsWatchId = null;
+    $("#gps-btn").classList.remove("active");
+    send({ op: "gps", user, off: true });
+    return notify("Stopped live GPS sharing.");
+  }
+  if (!navigator.geolocation) return notify("Geolocation not supported.");
+  if (!confirm("Share your live GPS coordinates on the WarmRoute dispatch map?"))
+    return;
+  gpsWatchId = navigator.geolocation.watchPosition(
+    (pos) => {
+      $("#gps-btn").classList.add("active");
+      send({
+        op: "gps",
+        user,
+        x: pos.coords.latitude,
+        y: pos.coords.longitude,
+      });
+    },
+    () => notify("Could not read GPS location."),
+    { enableHighAccuracy: true, maximumAge: 15000 },
+  );
+}
+function emergencyHelp() {
+  modal(
+    "Emergency & Relief Contacts",
+    '<div class="custody">' +
+      '<div><b>Delhi Winter Relief Control:</b> <a class="ext-link" href="tel:1077">1077</a></div>' +
+      '<div><b>National Emergency:</b> <a class="ext-link" href="tel:112">112</a></div>' +
+      '<div><b>Night Shelter Helpline (DUSIB):</b> <a class="ext-link" href="tel:01123378789">011-23378789</a></div>' +
+      '<div><b>Active Coordinator:</b> ' + user + "</div>" +
+      "</div>",
+    "Close",
+    () => box.close(),
+  );
+  form.querySelector(".primary").type = "button";
+  form.querySelector(".primary").onclick = () => box.close();
+}
+function speakHindi(text) {
+  if (!("speechSynthesis" in window))
+    return notify("Voice synthesis not supported in this browser.");
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "hi-IN";
+  u.rate = 0.95;
+  window.speechSynthesis.speak(u);
+}
+function downloadCertificate() {
+  const myDone = runs.filter((r) => r.user === user && r.stage === 2);
+  const items = myDone.reduce((s, r) => s + (r.deliveredQty ?? r.n), 0);
+  const html = `<!doctype html><meta charset="utf-8"><title>WarmRoute Certificate</title><style>body{font-family:sans-serif;text-align:center;padding:48px;background:#f7f8f9}.card{max-width:640px;margin:auto;background:#fff;border:4px solid #ed591e;border-radius:18px;padding:40px}h1{color:#ed591e}</style><div class="card"><h1>Certificate of Winter Relief Service</h1><p>Awarded to</p><h2>${user}</h2><p>for completing <b>${myDone.length}</b> verified relief deliveries (<b>${items}</b> essential items) across Delhi shelters.</p><p>${new Date().toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })} · WarmRoute Operations</p></div>`;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+  a.download = "warmroute-certificate.html";
+  a.click();
+}
+function compressPhoto(file) {
+  return new Promise((resolve) => {
+    if (!file) return resolve("");
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas");
+      const scale = Math.min(1, 140 / Math.max(img.width, img.height));
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      resolve(c.toDataURL("image/jpeg", 0.55));
+    };
+    img.onerror = () => resolve("");
+    img.src = URL.createObjectURL(file);
+  });
+}
 function toggleTheme() {
   const dark = document.body.classList.toggle("dark");
   localStorage.theme = dark ? "dark" : "light";
@@ -131,10 +215,14 @@ box.addEventListener("close", () => {
     if (!page) draw();
   }
 });
-const map = L.map("map", { zoomControl: false, scrollWheelZoom: false }),
+const map = L.map("map", { zoomControl: false, scrollWheelZoom: false }).setView(
+    [28.645, 77.205],
+    12,
+  ),
   layer = L.layerGroup().addTo(map);
+setTimeout(() => map.invalidateSize(), 150);
 L.tileLayer("/tiles/{z}/{x}/{y}.png", {
-  attribution: "© OpenStreetMap contributors © CARTO",
+  attribution: "© OpenStreetMap contributors",
   minZoom: 10,
   maxZoom: 19,
 }).addTo(map);
@@ -258,6 +346,17 @@ function draw() {
       { color: "#203f60", weight: 4, dashArray: "8 6", className: "animated-route" },
     ).addTo(layer);
   }
+  Object.entries(locations || {}).forEach(([who, pos]) => {
+    L.circleMarker([pos.x, pos.y], {
+      radius: 8,
+      color: "#fff",
+      weight: 2,
+      fillColor: "#129970",
+      fillOpacity: 1,
+    })
+      .addTo(layer)
+      .bindPopup("<b>" + who + "</b><br>Live volunteer GPS");
+  });
   const legendCounts = [
     sites.filter((s) => !s.type).reduce((n, s) => n + s.n, 0),
     sites.filter((s) => s.type).reduce((n, s) => n + s.n, 0),
@@ -339,6 +438,12 @@ function render() {
   ][page];
   $("#grid").hidden = $("#stats").hidden = !!page;
   const sum = (a) => a.reduce((n, s) => n + s.n, 0);
+  const statVals = [
+    sum(sites.filter((s) => !s.type)),
+    sum(sites.filter((s) => s.type)),
+    runs.filter((r) => r.stage < 2).length,
+    sum(runs.filter((r) => r.stage === 2)),
+  ];
   $("#stats").innerHTML = [
     "Items available",
     "Items needed",
@@ -355,16 +460,25 @@ function render() {
         icon(icons[i]) +
         "<div><span>" +
         t +
-        "</span><b>" +
-        [
-          sum(sites.filter((s) => !s.type)),
-          sum(sites.filter((s) => s.type)),
-          runs.filter((r) => r.stage < 2).length,
-          sum(runs.filter((r) => r.stage === 2)),
-        ][i] +
+        "</span><b data-val=" +
+        statVals[i] +
+        ">" +
+        statVals[i] +
         "</b></div></article>",
     )
     .join("");
+  document.querySelectorAll("#stats b").forEach((el, i) => {
+    const from = prevStats[i] || 0,
+      to = statVals[i];
+    if (from === to) return;
+    const t0 = performance.now();
+    (function stepAnim(now) {
+      const p = Math.min(1, (now - t0) / 360);
+      el.textContent = Math.round(from + (to - from) * p);
+      if (p < 1) requestAnimationFrame(stepAnim);
+    })(t0);
+    prevStats[i] = to;
+  });
   pairs = [];
   sites.forEach((q, b) => {
     if (!q.type || !q.n || inCooldown(q)) return;
@@ -535,6 +649,63 @@ function render() {
           : "") +
         "</article>"
       : "";
+  const itemTypes = [...new Set(sites.map((s) => s.item))];
+  const maxBar = Math.max(
+    1,
+    ...itemTypes.flatMap((it) => [
+      sites.filter((s) => !s.type && s.item === it).reduce((a, b) => a + b.n, 0),
+      sites.filter((s) => s.type && s.item === it).reduce((a, b) => a + b.n, 0),
+    ]),
+  );
+  const analyticsHtml =
+    !page && !demo && sites.length
+      ? "<article class=analytics><div class=row><h2>Operations analytics</h2><small>Supply vs. demand & shelter fulfilment</small></div><div class=analytics-grid>" +
+        '<div><h4>Supply vs Demand</h4><svg viewBox="0 0 260 110" class="chart-svg">' +
+        itemTypes
+          .map((it, idx) => {
+            const sup = sites.filter((s) => !s.type && s.item === it).reduce((a, b) => a + b.n, 0);
+            const dem = sites.filter((s) => s.type && s.item === it).reduce((a, b) => a + b.n, 0);
+            const x = 24 + idx * 120;
+            const h1 = Math.round((sup / maxBar) * 70);
+            const h2 = Math.round((dem / maxBar) * 70);
+            return `<rect x="${x}" y="${82 - h1}" width="26" height="${h1}" rx="4" fill="#ee601f"/><rect x="${x + 32}" y="${82 - h2}" width="26" height="${h2}" rx="4" fill="#3475cc"/><text x="${x + 28}" y="100" text-anchor="middle" font-size="11" fill="currentColor">${it}</text>`;
+          })
+          .join("") +
+        "</svg></div>" +
+        "<div><h4>Shelter Fulfilment & Ageing</h4>" +
+        sites
+          .filter((s) => s.type)
+          .map((s) => {
+            const deliv = runs
+              .filter((r) => r.stage === 2 && !r.transfer && sites[r.b]?.name === s.name)
+              .reduce((a, b) => a + (b.deliveredQty ?? b.n), 0);
+            const pct = deliv + s.n ? Math.round((deliv / (deliv + s.n)) * 100) : 100;
+            return `<div class="bar-row"><span>${s.name.split(" ")[0]} (${s.lastDeliveryHours ?? 0}h age)</span><div class="bar-track"><div style="width:${pct}%"></div></div><b>${pct}%</b></div>`;
+          })
+          .join("") +
+        "</div></div></article>"
+      : "";
+  const myDone = runs.filter((r) => r.user === user && r.stage === 2);
+  const myItems = myDone.reduce((s, r) => s + (r.deliveredQty ?? r.n), 0);
+  const myBadges = [
+    myDone.length >= 1 ? "First Delivery" : null,
+    myItems >= 20 ? "20+ Items Delivered" : null,
+    settings?.coldWave && myDone.length >= 1 ? "Cold-Wave Responder" : null,
+  ].filter(Boolean);
+  const volunteerPanel =
+    page === 2 && !demo
+      ? "<article class=entry><div class=row><div><b>Contribution & Badges</b><p>" +
+        myDone.length +
+        " completed deliveries · " +
+        myItems +
+        " items delivered</p>" +
+        (myBadges.length
+          ? myBadges.map((b) => "<small>" + b + "</small> ").join("")
+          : "<small>Complete a delivery to earn badges</small>") +
+        "</div>" +
+        btn(icon("award") + "Download certificate", "downloadCertificate()") +
+        "</div></article>"
+      : "";
   const wId = shelterParam !== null ? Number(shelterParam) : -1;
   const wardenSite = Number.isInteger(wId) && sites[wId]?.type === 1 ? sites[wId] : null;
   const wardenHtml = wardenSite
@@ -562,6 +733,7 @@ function render() {
     : "";
   $("#list").innerHTML =
     wardenHtml +
+    volunteerPanel +
     (page === 1
       ? "<div class=cards>" +
         cards.map((c) => "<article>" + c + "</article>").join("") +
@@ -612,6 +784,7 @@ function render() {
           (rows.join("") || "<div class=entry>No runs yet.</div>") +
           "</article>" +
           impactHtml +
+          analyticsHtml +
           feedHtml);
   if (page === 2) showRoutes();
   dispatchBar();
@@ -649,6 +822,7 @@ function profile() {
     "Display name<input id=person required maxlength=40>" +
       "Role<select id=role-sel><option>Coordinator</option><option>Volunteer</option></select>" +
       "Shift status<select id=shift-sel><option>Available</option><option>On route</option><option>Off shift</option></select>" +
+      "Shift window<select id=shift-win><option>Evening 18:00-22:00</option><option>Night 22:00-02:00</option><option>Dawn 02:00-06:00</option></select>" +
       coordControls,
     "Save profile",
     async () => {
@@ -657,8 +831,9 @@ function profile() {
       user = sessionStorage.name = name;
       role = sessionStorage.role = $("#role-sel").value;
       const st = $("#shift-sel").value;
-      if (!demo && st !== (shifts[user] || "Available")) {
-        await send({ op: "shift", user, status: st });
+      const win = $("#shift-win").value;
+      if (!demo) {
+        await send({ op: "shift", user, status: st, window: win });
       }
       if (isCoord() && $("#stale-min") && !demo) {
         const sm = +$("#stale-min").value;
@@ -867,6 +1042,7 @@ function openDonorPortal() {
       (r.damaged
         ? "<p>Reconciliation: " + (r.deliveredQty ?? r.n) + "/" + r.n + " delivered (" + r.damaged + " damaged/missing)</p>"
         : "") +
+      (r.photo ? '<img src="' + r.photo + '" alt="Delivery proof" class="proof-img">' : "") +
       "<p>Anonymised impact: Supports " +
       (sites[r.b]?.occupied || "shelter") +
       " residents without exposing personal beneficiary data.</p>";
@@ -899,6 +1075,7 @@ function manage(id) {
         (settings.requirePin ? " required" : "") +
         ">Recipient acknowledgement (optional)<input id=handoff-rec maxlength=40 placeholder='e.g. Night Warden'>" +
         "Damaged / missing items (0–" + r.n + ")<input id=handoff-dmg type=number min=0 max=" + r.n + " value=0>" +
+        "Delivery photo (optional)<input id=handoff-photo type=file accept='image/*' capture='environment'>" +
         "Handoff note (optional)<input id=handoff-note maxlength=120 placeholder='e.g. Received at gate'>"
       : "";
   modal(
@@ -911,7 +1088,15 @@ function manage(id) {
       sites[r.b].name +
       '</p><p><a class="ext-link" href="' +
       mapsLink([r.a, r.b]) +
-      '" target="_blank" rel="noopener">Open route in Google Maps ↗</a></p>' +
+      '" target="_blank" rel="noopener">Open route in Google Maps ↗</a> · <button type=button class="inline-tts" onclick="speakHindi(\'कृपया ' +
+      sites[r.a].name +
+      " से " +
+      r.n +
+      " " +
+      sites[r.a].item +
+      " लेकर " +
+      sites[r.b].name +
+      ' पहुँचाएँ\')">🔊 हिन्दी निर्देश</button></p>' +
       handoffFields +
       (options
         ? "Redirect if the original shelter no longer needs these items. Its open request will stay unchanged.<select id=dest>" +
@@ -922,7 +1107,11 @@ function manage(id) {
         ? "<button type=button id=cancel>Release reservation</button>"
         : ""),
     r.stage ? "Mark delivered" : "Mark picked up",
-    () =>
+    async () => {
+      const photo =
+        r.stage === 1 && $("#handoff-photo")?.files?.[0]
+          ? await compressPhoto($("#handoff-photo").files[0])
+          : undefined;
       send({
         ...data,
         op: "next",
@@ -932,9 +1121,11 @@ function manage(id) {
               note: $("#handoff-note")?.value.trim(),
               recipient: $("#handoff-rec")?.value.trim(),
               damaged: $("#handoff-dmg") ? +$("#handoff-dmg").value : 0,
+              ...(photo ? { photo } : {}),
             }
           : {}),
-      }),
+      });
+    },
   );
   if (r.declined) {
     form.querySelector(".primary").remove();
@@ -1029,6 +1220,7 @@ async function send(body, target) {
       runs = data.runs;
       events = data.events || [];
       shifts = data.shifts || {};
+      locations = data.locations || {};
       settings = data.settings || { staleMinutes: 30, requirePin: false };
       if (!last)
         map.fitBounds(

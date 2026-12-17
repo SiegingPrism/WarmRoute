@@ -19,8 +19,17 @@
       <nav id="top-nav"></nav>
       <aside>
         <span id="clock" class="cmd-pill">--:-- IST</span>
+        <button id="gps-btn" class="cmd-btn" onclick="toggleGps()" title="Share live volunteer GPS (with consent)">
+          <i data-lucide="locate"></i> GPS
+        </button>
+        <button id="sos-btn" class="cmd-btn" onclick="emergencyHelp()" title="Emergency relief contacts">
+          <i data-lucide="phone-call"></i> SOS
+        </button>
         <button id="cold-btn" class="cmd-btn" onclick="toggleColdWave()" title="Toggle Cold Wave Emergency Mode">
           <i data-lucide="snowflake"></i> Cold Wave
+        </button>
+        <button id="hc-btn" class="cmd-btn" onclick="toggleContrast()" aria-label="Toggle high contrast" title="Toggle high contrast">
+          <i data-lucide="contrast"></i>
         </button>
         <button id="theme-btn" class="cmd-btn" onclick="toggleTheme()" aria-label="Toggle dark mode" title="Toggle dark mode">
           <i data-lucide="moon"></i>

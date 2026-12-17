@@ -228,3 +228,42 @@ test("trackingId, custody history, and damaged item reconciliation", () => {
   assert.equal(s.runs[id].recipient, "Night Warden");
   assert.equal(s.runs[id].history.length, 3);
 });
+
+test("gps sharing, photo proof, and planTop route comparison", async () => {
+  const s = structuredClone(seed);
+  change(s, { op: "gps", user: "Asha", x: 28.65, y: 77.21 });
+  assert.equal(s.locations.Asha.x, 28.65);
+  change(s, { op: "gps", user: "Asha", off: true });
+  assert.equal(s.locations.Asha, undefined);
+
+  change(s, { op: "claim", a: 0, b: 4, n: 5, user: "Asha" });
+  const id = s.runs.length - 1;
+  change(s, { op: "next", id, v: s.runs[id].key });
+  change(s, {
+    op: "next",
+    id,
+    v: s.runs[id].key,
+    photo: "data:image/jpeg;base64,/9j/4AAQ",
+  });
+  assert.ok(s.runs[id].photo.startsWith("data:image/"));
+
+  const c = vm.createContext({});
+  vm.runInContext(readFileSync("public/dispatch.js", "utf8"), c);
+  const top = c.planTop(
+    [
+      { a: 0, b: 4, n: 10, urgent: true, d: 2 },
+      { a: 0, b: 7, n: 10, urgent: false, d: 3 },
+      { a: 3, b: 8, n: 10, urgent: false, d: 4 },
+    ],
+    [{ n: 50 }, { n: 50 }, { n: 50 }, { n: 50 }],
+    () => 1,
+    30,
+    3,
+  );
+  assert.ok(top.length >= 2);
+
+  const { askCopilot } = await import("../backend/copilot.mjs");
+  const ans = await askCopilot("Can we fulfil all requests with current inventory?", s);
+  assert.equal(ans.source, "local");
+  assert.ok(ans.reply.includes("Blankets"));
+});
