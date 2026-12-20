@@ -24,6 +24,12 @@ API Gateway HTTP API routes to Lambda for the UI and JSON endpoint. The Node run
 
 This design is for small teams and fictional data. Each room is limited to 390 KB of serialized data. Shared Basic authentication protects the AWS demo, and all participants have coordinator access. Use individual identities and role authorization before accepting real donations. No GPS tracking is performed.
 
+## Vercel deployment
+
+Import the repository directly into Vercel or run `vercel --prod`. No build step is required: [vercel.json](vercel.json) serves `public/` as static assets and routes `/api`, `/weather`, `/copilot`, and `/tiles/:z/:x/:y.png` to the serverless handlers in `api/`.
+
+By default, rooms use an in-memory store per warm function instance (ideal for quick demos). For persistent shared rooms across cold starts and concurrent instances, add Upstash Redis / Vercel KV environment variables (`KV_REST_API_URL` + `KV_REST_API_TOKEN`, or `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`). Optionally set `BEDROCK_MODEL_ID` with AWS credentials to enable Amazon Bedrock in `/copilot`.
+
 ## Forecast and two-delivery planning
 
 Overview and Pickups use Open-Meteo hourly forecasts for the five shelter coordinates. The displayed time is the fetch time in India. Nearby shelters can share a weather grid cell. The server caches the lowest temperature across the current hour and next eleven hourly points for up to 15 minutes. Incomplete or out-of-window data disables weather ranking. Urgency wins, followed by low temperatures at or below 10°C, then distance. The threshold is a demo assumption. The sandbox ignores weather.

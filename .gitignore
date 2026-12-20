@@ -5,3 +5,4 @@ work/
 .aws-sam/
 samconfig.toml
 .env*
+.vercel
