@@ -1,0 +1,8 @@
+server.mjs
+template.yaml
+warmroute.db*
+work/
+test/
+.aws-sam/
+samconfig.toml
+.env*
